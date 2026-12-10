@@ -1,0 +1,696 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind — Sources</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/50 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar Navigation (248px) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-sidebar bg-light-surface dark:bg-dark-surface border-r border-light-border dark:border-dark-border flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:min-h-[1024px] transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl p-lg">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="#" class="inline-flex items-center gap-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-deep-teal text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind</span>
+          </a>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fact_check</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Decisions</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-xs rounded-full bg-accent-coral text-on-accent-coral">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+            </span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Knowledge Graph</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Impact Analysis</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">cable</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sources</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_toy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Agents</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Workspace Pill -->
+      <div class="p-lg border-t border-light-border dark:border-dark-border">
+        <div class="flex items-center justify-between px-sm py-xs rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Acme Engineering</span>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">20,604 items</span>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sync active" class="inline-block w-2.5 h-2.5 rounded-full bg-verified"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (64px) -->
+      <header class="h-topbar bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-lg md:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-md flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden p-sm rounded-md border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded px-md py-xs focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted mr-sm" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search organizational memory" placeholder="Search decisions, sources, or ask OrgMind..." class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+            <kbd class="hidden sm:inline-flex items-center px-xs py-0.5 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-muted dark:text-dark-muted ml-sm shrink-0">⌘K</kbd>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-sm pl-sm border-l border-light-border dark:border-dark-border">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+              ER
+            </div>
+            <span data-design-text-token="label-lg" class="hidden md:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-lg md:p-2xl max-w-7xl w-full mx-auto flex flex-col gap-xl">
+
+        <!-- Page Heading -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+          <div class="flex flex-col gap-xs">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+              Connected Sources
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-background/80 dark:text-dark-muted">
+              Manage read-only knowledge streams feeding your organizational memory graph.
+            </p>
+          </div>
+          <button type="button" onclick="openChannelModal(&#39;slack&#39;)" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-sm px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm hover:opacity-90 transition-opacity duration-state-change self-start sm:self-auto">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Channel &amp; label rules</span>
+          </button>
+        </div>
+
+        <!-- Top Passive Collection Banner -->
+        <div role="status" class="bg-light-primary-container dark:bg-dark-primary-container border border-light-primary/20 dark:border-dark-primary/30 rounded px-lg py-md flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+          <div class="flex items-center gap-md">
+            <span class="material-symbols-outlined text-[20px] text-light-on-primary-container dark:text-dark-on-primary-container shrink-0" aria-hidden="true">verified_user</span>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-xs sm:gap-sm">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-primary-container dark:text-dark-on-primary-container">Passive collection — read-only access.</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-primary-container dark:text-dark-on-primary-container">OrgMind never posts, edits, or messages on your behalf.</span>
+            </div>
+          </div>
+          <span data-design-text-token="mono-chip" class="font-mono text-mono-chip px-sm py-xs rounded-sm bg-light-surface/80 dark:bg-dark-surface/60 text-light-on-surface dark:text-dark-on-surface shrink-0 self-start sm:self-auto">
+            5 of 6 active
+          </span>
+        </div>
+
+        <!-- 6 Source Cards Grid -->
+        <section aria-label="Knowledge sources" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-xl items-stretch">
+
+          <!-- 1. Slack -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-source-slack-tint text-on-source-slack-tint shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+                      <path fill="#E01E5A" d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52Zm1.271 0a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313Z"></path>
+                      <path fill="#36C5F0" d="M8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834Zm0 1.271a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312Z"></path>
+                      <path fill="#2EB67D" d="M18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834Zm-1.268 0a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312Z"></path>
+                      <path fill="#ECB22E" d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52Zm0-1.268a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313Z"></path>
+                    </svg>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Slack</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">18 channels · Public only</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">2m ago</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">14,820</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <button type="button" onclick="openChannelModal(&#39;slack&#39;)" class="px-md py-xs rounded bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-subtle">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Select channels</span>
+              </button>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- 2. Gmail -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-source-gmail-tint text-on-source-gmail-tint shrink-0">
+                    <span class="material-symbols-outlined text-[22px] text-source-gmail" aria-hidden="true">mail</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Gmail</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">6 labels · Shared aliases</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">8m ago</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">3,410</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <button type="button" onclick="openChannelModal(&#39;gmail&#39;)" class="px-md py-xs rounded bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-subtle">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Select labels</span>
+              </button>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- 3. Google Drive -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-source-docs-tint text-on-source-docs-tint shrink-0">
+                    <span class="material-symbols-outlined text-[22px] text-source-docs" aria-hidden="true">folder_shared</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Google Drive</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">4 shared drives</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">15m ago</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">1,192</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Auto-sync every 15m</span>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- 4. Notion -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-source-docs-tint text-on-source-docs-tint shrink-0">
+                    <span class="material-symbols-outlined text-[22px] text-source-docs" aria-hidden="true">description</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Notion</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Engineering &amp; Product wikis</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">4m ago</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">864</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Webhook live</span>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- 5. Zoom / Meet transcripts -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-source-meetings-tint text-on-source-meetings-tint shrink-0">
+                    <span class="material-symbols-outlined text-[22px] text-source-meetings" aria-hidden="true">videocam</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Zoom / Meet transcripts</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Recorded team syncs</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0">
+                  <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">1h ago</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">318</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Speaker diarization on</span>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>
+              </button>
+            </footer>
+          </article>
+
+          <!-- 6. Jira -->
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col justify-between gap-lg">
+            <div class="flex flex-col gap-md">
+              <header class="flex items-start justify-between gap-md">
+                <div class="flex items-center gap-md min-w-0">
+                  <span class="inline-flex items-center justify-center w-11 h-11 rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted shrink-0">
+                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">view_kanban</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Jira</h2>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Epics &amp; architecture tickets</p>
+                  </div>
+                </div>
+                <span class="status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted shrink-0">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnected</span>
+                </span>
+              </header>
+
+              <div class="grid grid-cols-2 gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Last sync</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">—</span>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Items ingested</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">0</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-sm pt-md border-t border-light-border dark:border-dark-border">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Read-only OAuth 2.0</span>
+              <button type="button" onclick="toggleSourceStatus(this)" class="px-md py-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Connect</span>
+              </button>
+            </footer>
+          </article>
+
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Choose Slack Channels / Gmail Labels -->
+  <div id="channel-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 hidden items-center justify-center p-lg bg-dark-background/60">
+    <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong rounded-lg shadow-xl w-full max-w-lg overflow-hidden flex flex-col">
+      <header class="px-xl py-lg border-b border-light-border dark:border-dark-border flex items-center justify-between">
+        <div>
+          <h2 id="modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            Configure included sources
+          </h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">
+            Select which Slack channels and Gmail labels OrgMind should index.
+          </p>
+        </div>
+        <button type="button" onclick="closeChannelModal()" aria-label="Close modal" class="p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <!-- Modal Tabs -->
+      <div class="px-xl pt-md border-b border-light-border dark:border-dark-border flex gap-lg">
+        <button id="tab-slack" type="button" onclick="switchModalTab(&#39;slack&#39;)" class="pb-md border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg">
+          Slack channels
+        </button>
+        <button id="tab-gmail" type="button" onclick="switchModalTab(&#39;gmail&#39;)" class="pb-md border-b-2 border-transparent text-light-muted dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg">
+          Gmail labels
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-xl flex flex-col gap-lg max-h-[614px] overflow-y-auto" data-stitch-vh="max-h-[614px]===max-h-[60vh]">
+        <!-- Exclude Private Channels Switch -->
+        <label class="flex items-center justify-between gap-md p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong cursor-pointer">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Exclude private channels</span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Automatically skip lock-icon channels and DMs.</span>
+          </div>
+          <input type="checkbox" checked class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary border-light-border-strong">
+        </label>
+
+        <!-- Slack Channels List -->
+        <div id="panel-slack" class="flex flex-col divide-y divide-light-border dark:divide-dark-border border border-light-border dark:border-dark-border rounded">
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-source-slack">#vendor-eval</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">1,420 msgs</span>
+            </span>
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-source-slack">#arch-rfc</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">3,890 msgs</span>
+            </span>
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-source-slack">#product-decisions</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">2,115 msgs</span>
+            </span>
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">#random-watercooler</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Excluded</span>
+            </span>
+            <input type="checkbox" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+        </div>
+
+        <!-- Gmail Labels List -->
+        <div id="panel-gmail" class="hidden flex flex-col divide-y divide-light-border dark:divide-dark-border border border-light-border dark:border-dark-border rounded">
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-source-gmail">eng-architecture@</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">1,140 threads</span>
+            </span>
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-source-gmail">vendors-legal@</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">890 threads</span>
+            </span>
+            <input type="checkbox" checked class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+          </label>
+          <label class="flex items-center justify-between px-lg py-md cursor-pointer">
+            <span class="flex items-center gap-sm">
+              <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">Personal Inbox</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Never indexed</span>
+            </span>
+            <input type="checkbox" disabled class="w-4 h-4 rounded-sm text-light-muted border-light-border">
+          </label>
+        </div>
+      </div>
+
+      <footer class="px-xl py-lg border-t border-light-border dark:border-dark-border flex items-center justify-end gap-sm">
+        <button type="button" onclick="closeChannelModal()" class="px-lg py-sm rounded bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Cancel</span>
+        </button>
+        <button type="button" onclick="closeChannelModal()" class="px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Save sync rules</span>
+        </button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+
+      themeToggle.addEventListener('click', function () {
+        const isDark = root.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar');
+      const closeBtn = document.getElementById('close-sidebar');
+
+      function setSidebar(open) {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+
+      openBtn.addEventListener('click', function () { setSidebar(true); });
+      closeBtn.addEventListener('click', function () { setSidebar(false); });
+      backdrop.addEventListener('click', function () { setSidebar(false); });
+
+      const modal = document.getElementById('channel-modal');
+      window.openChannelModal = function (tab) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        window.switchModalTab(tab || 'slack');
+      };
+      window.closeChannelModal = function () {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+      window.switchModalTab = function (tab) {
+        const isSlack = tab === 'slack';
+        document.getElementById('panel-slack').classList.toggle('hidden', !isSlack);
+        document.getElementById('panel-gmail').classList.toggle('hidden', isSlack);
+
+        const tabSlack = document.getElementById('tab-slack');
+        const tabGmail = document.getElementById('tab-gmail');
+        tabSlack.className = isSlack
+          ? 'pb-md border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg'
+          : 'pb-md border-b-2 border-transparent text-light-muted dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg';
+        tabGmail.className = !isSlack
+          ? 'pb-md border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg'
+          : 'pb-md border-b-2 border-transparent text-light-muted dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg';
+      };
+
+      window.toggleSourceStatus = function (btn) {
+        const card = btn.closest('article');
+        const pill = card.querySelector('.status-pill');
+        const isConnected = btn.textContent.trim() === 'Disconnect';
+        if (isConnected) {
+          pill.className = 'status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted shrink-0';
+          pill.innerHTML = '<span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnected</span>';
+          btn.className = 'px-md py-xs rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change';
+          btn.innerHTML = '<span data-design-text-token="label-sm" class="font-label text-label-sm">Connect</span>';
+        } else {
+          pill.className = 'status-pill inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint shrink-0';
+          pill.innerHTML = '<span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span><span data-design-text-token="label-sm" class="font-label text-label-sm">Connected</span>';
+          btn.className = 'px-md py-xs rounded text-conflict hover:bg-conflict-tint transition-colors duration-state-change';
+          btn.innerHTML = '<span data-design-text-token="label-sm" class="font-label text-label-sm">Disconnect</span>';
+        }
+      };
+    })();
+  </script>
+
+
+</body></html>

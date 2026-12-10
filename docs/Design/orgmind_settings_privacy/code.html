@@ -1,0 +1,534 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind — Settings &amp; Privacy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/50 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar Navigation (248px) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-sidebar bg-light-surface dark:bg-dark-surface border-r border-light-border dark:border-dark-border flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:min-h-[1024px] transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl p-lg">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-deep-teal text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind</span>
+          </a>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="../ask/Ask.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+          </a>
+          <a href="../decisions/Decisions.html" class="flex items-center justify-between px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fact_check</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Decisions</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-xs rounded-full bg-accent-coral text-on-accent-coral">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+            </span>
+          </a>
+          <a href="../knowledge-graph/KnowledgeGraph.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Knowledge Graph</span>
+          </a>
+          <a href="../impact-analysis/ImpactAnalysis.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Impact Analysis</span>
+          </a>
+          <a href="../sources/Sources.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sources</span>
+          </a>
+          <a href="../agents/Agents.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_toy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Agents</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Workspace Pill -->
+      <div class="p-lg border-t border-light-border dark:border-dark-border">
+        <div class="flex items-center justify-between px-sm py-xs rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Acme Engineering</span>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">20,604 items</span>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sync active" class="inline-block w-2.5 h-2.5 rounded-full bg-verified"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (64px) -->
+      <header class="h-topbar bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-lg md:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-md flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden p-sm rounded-md border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded px-md py-xs focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted mr-sm" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search organizational memory" placeholder="Search decisions, sources, or ask OrgMind..." class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+            <kbd class="hidden sm:inline-flex items-center px-xs py-0.5 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-muted dark:text-dark-muted ml-sm shrink-0">⌘K</kbd>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-sm pl-sm border-l border-light-border dark:border-dark-border">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+              ER
+            </div>
+            <span data-design-text-token="label-lg" class="hidden md:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-lg md:p-2xl max-w-6xl w-full mx-auto flex flex-col gap-xl">
+
+        <!-- Page Heading & Tabs -->
+        <div class="flex flex-col gap-md">
+          <div class="flex flex-col gap-xs">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+              Settings &amp; Privacy
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-background/80 dark:text-dark-muted">
+              Manage workspace governance, role-based access, PII redaction rules, audit logs, and API keys.
+            </p>
+          </div>
+
+          <nav aria-label="Settings sections" class="flex items-center gap-lg border-b border-light-border dark:border-dark-border overflow-x-auto">
+            <button type="button" data-tab="workspace" onclick="switchTab(&#39;workspace&#39;)" class="tab-btn pb-md border-b-2 border-transparent text-light-on-background/80 dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg whitespace-nowrap">Workspace</button>
+            <button type="button" data-tab="members" onclick="switchTab(&#39;members&#39;)" class="tab-btn pb-md border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg whitespace-nowrap">Members &amp; roles</button>
+            <button type="button" data-tab="privacy" onclick="switchTab(&#39;privacy&#39;)" class="tab-btn pb-md border-b-2 border-transparent text-light-on-background/80 dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg whitespace-nowrap">Privacy</button>
+            <button type="button" data-tab="audit" onclick="switchTab(&#39;audit&#39;)" class="tab-btn pb-md border-b-2 border-transparent text-light-on-background/80 dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg whitespace-nowrap">Audit log</button>
+            <button type="button" data-tab="api" onclick="switchTab(&#39;api&#39;)" class="tab-btn pb-md border-b-2 border-transparent text-light-on-background/80 dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg whitespace-nowrap">API keys</button>
+          </nav>
+        </div>
+
+        <!-- TAB 1: WORKSPACE -->
+        <section id="panel-workspace" class="tab-panel hidden flex flex-col gap-xl">
+          <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-lg">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Workspace profile</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+              <div class="flex flex-col gap-xs">
+                <label for="ws-name" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Workspace name</label>
+                <input id="ws-name" type="text" value="Acme Engineering" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+              </div>
+              <div class="flex flex-col gap-xs">
+                <label for="ws-region" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Data residency region</label>
+                <select id="ws-region" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                  <option>EU-Central (Frankfurt)</option>
+                  <option>US-East (Virginia)</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" class="px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Save workspace</button>
+            </div>
+          </div>
+
+          <div class="bg-light-surface dark:bg-dark-surface border border-conflict/40 rounded p-xl flex flex-col sm:flex-row sm:items-center justify-between gap-md">
+            <div>
+              <h3 data-design-text-token="title-md" class="font-title text-title-md text-conflict">Delete workspace</h3>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Permanently purge all indexed decision nodes and citations.</p>
+            </div>
+            <button type="button" class="px-lg py-sm rounded bg-conflict-tint text-on-conflict-tint font-label text-label-lg self-start sm:self-auto">Delete workspace</button>
+          </div>
+        </section>
+
+        <!-- TAB 2: MEMBERS & ROLES (Active by default: includes Role-based access matrix table) -->
+        <section id="panel-members" class="tab-panel flex flex-col gap-xl">
+          <!-- Team Members Card -->
+          <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-lg">
+            <header class="flex items-center justify-between gap-md">
+              <div>
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Workspace members</h2>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">4 active seats · SSO enforced</p>
+              </div>
+              <button type="button" class="inline-flex items-center gap-xs px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">person_add</span>
+                <span>Invite member</span>
+              </button>
+            </header>
+
+            <div class="divide-y divide-light-border dark:divide-dark-border">
+              <div class="py-md flex items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <div class="w-9 h-9 rounded-full bg-light-primary-container text-light-on-primary-container flex items-center justify-center font-label text-label-sm">ER</div>
+                  <div>
+                    <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Elena Rostova</div>
+                    <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">elena@acmecorp.com</div>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm">Admin</span>
+              </div>
+              <div class="py-md flex items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <div class="w-9 h-9 rounded-full bg-deep-teal text-light-on-primary flex items-center justify-center font-label text-label-sm">MV</div>
+                  <div>
+                    <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Marcus Vance</div>
+                    <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">marcus@acmecorp.com</div>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-full bg-light-primary-container text-light-on-primary-container font-label text-label-sm">Admin</span>
+              </div>
+              <div class="py-md flex items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <div class="w-9 h-9 rounded-full bg-source-docs-tint text-on-source-docs-tint flex items-center justify-center font-label text-label-sm">PN</div>
+                  <div>
+                    <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Priya Nair</div>
+                    <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">priya@acmecorp.com</div>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-full bg-source-docs-tint text-on-source-docs-tint font-label text-label-sm">Editor</span>
+              </div>
+              <div class="py-md flex items-center justify-between gap-md">
+                <div class="flex items-center gap-md">
+                  <div class="w-9 h-9 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border text-light-muted flex items-center justify-center font-label text-label-sm">DB</div>
+                  <div>
+                    <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Devon Brooks</div>
+                    <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">devon@acmecorp.com</div>
+                  </div>
+                </div>
+                <span class="px-sm py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-muted dark:text-dark-muted">Viewer</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Role-Based Access Matrix Table -->
+          <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded shadow-[0_1px_3px_rgba(15,23,42,0.05)] overflow-hidden">
+            <header class="px-xl py-lg border-b border-light-border dark:border-dark-border">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Role-based access matrix</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Permissions enforced across Admin, Editor, and Viewer roles.</p>
+            </header>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-light-border dark:border-dark-border bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                    <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Capability</th>
+                    <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted text-center">Admin</th>
+                    <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted text-center">Editor</th>
+                    <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted text-center">Viewer</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-light-border dark:divide-dark-border">
+                  <tr>
+                    <td class="px-xl py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Ask OrgMind &amp; inspect source citations</td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-xl py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Verify, edit, or flag extracted decisions</td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-xl py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Connect or disconnect knowledge sources</td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-xl py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Configure PII redaction &amp; retention rules</td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                  </tr>
+                  <tr>
+                    <td class="px-xl py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Manage members, audit log &amp; API keys</td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-verified" aria-label="Allowed">check_circle</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                    <td class="px-xl py-md text-center"><span class="material-symbols-outlined text-[18px] text-light-muted" aria-label="Not allowed">remove</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: PRIVACY -->
+        <section id="panel-privacy" class="tab-panel hidden bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-xl">
+          <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Privacy &amp; PII redaction</h2>
+
+          <div class="flex flex-col divide-y divide-light-border dark:divide-dark-border border border-light-border dark:border-dark-border-strong rounded">
+            <label class="flex items-center justify-between gap-lg p-lg cursor-pointer">
+              <div>
+                <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Automatic PII &amp; secret redaction</div>
+                <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Mask SSNs, API keys, and compensation figures before indexing.</div>
+              </div>
+              <input type="checkbox" checked class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+            <label class="flex items-center justify-between gap-lg p-lg cursor-pointer">
+              <div>
+                <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Exclude private DMs &amp; 1:1 emails</div>
+                <div data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Only collect from public channels and shared team aliases.</div>
+              </div>
+              <input type="checkbox" checked class="w-5 h-5 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-lg">
+            <div class="flex flex-col gap-xs">
+              <label for="retention-period" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Data retention period</label>
+              <select id="retention-period" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-sm font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                <option>3 years (Recommended)</option>
+                <option>1 year</option>
+                <option>90 days</option>
+              </select>
+            </div>
+            <div class="flex flex-col gap-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Excluded channels</span>
+              <div class="flex flex-wrap gap-sm pt-xs">
+                <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-mono text-mono-chip">#hr-confidential</span>
+                <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-mono text-mono-chip">#exec-comp</span>
+                <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-mono text-mono-chip">#legal-matters</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: AUDIT LOG -->
+        <section id="panel-audit" class="tab-panel hidden bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded shadow-[0_1px_3px_rgba(15,23,42,0.05)] overflow-hidden">
+          <header class="px-xl py-lg border-b border-light-border dark:border-dark-border">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">Security &amp; admin audit log</h2>
+          </header>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-border dark:border-dark-border bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                  <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Timestamp</th>
+                  <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Actor</th>
+                  <th class="px-xl py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Event</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-border dark:divide-dark-border">
+                <tr>
+                  <td class="px-xl py-md font-mono text-mono-chip text-light-muted">24 Mar · 08:02 UTC</td>
+                  <td class="px-xl py-md font-body text-body-sm">Elena Rostova</td>
+                  <td class="px-xl py-md font-body text-body-sm">Added #legal-matters to excluded channels</td>
+                </tr>
+                <tr>
+                  <td class="px-xl py-md font-mono text-mono-chip text-light-muted">22 Mar · 15:18 UTC</td>
+                  <td class="px-xl py-md font-body text-body-sm">Marcus Vance</td>
+                  <td class="px-xl py-md font-body text-body-sm">Verified DEC-042 provenance</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB 5: API KEYS -->
+        <section id="panel-api" class="tab-panel hidden bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-lg">
+          <header class="flex items-center justify-between">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">API keys</h2>
+            <button type="button" class="px-lg py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Create key</button>
+          </header>
+          <div class="p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex items-center justify-between gap-md">
+            <div>
+              <div data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">CI Decision Check (Read-only)</div>
+              <div data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">om_live_9f4a••••••••72c1 · Last used 12m ago</div>
+            </div>
+            <button type="button" class="px-md py-xs rounded bg-conflict-tint text-on-conflict-tint font-label text-label-sm">Revoke</button>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+
+      themeToggle.addEventListener('click', function () {
+        const isDark = root.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar');
+      const closeBtn = document.getElementById('close-sidebar');
+
+      function setSidebar(open) {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+
+      openBtn.addEventListener('click', function () { setSidebar(true); });
+      closeBtn.addEventListener('click', function () { setSidebar(false); });
+      backdrop.addEventListener('click', function () { setSidebar(false); });
+
+      window.switchTab = function (tabName) {
+        document.querySelectorAll('.tab-panel').forEach(function (p) {
+          p.classList.add('hidden');
+        });
+        document.getElementById('panel-' + tabName).classList.remove('hidden');
+
+        document.querySelectorAll('.tab-btn').forEach(function (btn) {
+          const active = btn.getAttribute('data-tab') === tabName;
+          btn.className = active
+            ? 'tab-btn pb-md border-b-2 border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary font-label text-label-lg whitespace-nowrap'
+            : 'tab-btn pb-md border-b-2 border-transparent text-light-on-background/80 dark:text-dark-muted hover:text-light-on-surface font-label text-label-lg whitespace-nowrap';
+        });
+      };
+    })();
+  </script>
+
+
+</body></html>

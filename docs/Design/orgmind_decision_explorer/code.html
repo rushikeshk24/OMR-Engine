@@ -1,0 +1,651 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind — Decision Explorer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/50 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar Navigation (248px) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-sidebar bg-light-surface dark:bg-dark-surface border-r border-light-border dark:border-dark-border flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:min-h-[1024px] transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl p-lg">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-deep-teal text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind</span>
+          </a>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="../ask/Ask.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center justify-between px-md py-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change">
+            <span class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">fact_check</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Decisions</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-xs rounded-full bg-accent-coral text-on-accent-coral">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+            </span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Knowledge Graph</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Impact Analysis</span>
+          </a>
+          <a href="../sources/Sources.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sources</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_toy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Agents</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Workspace Pill -->
+      <div class="p-lg border-t border-light-border dark:border-dark-border">
+        <div class="flex items-center justify-between px-sm py-xs rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Acme Engineering</span>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">20,604 items</span>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sync active" class="inline-block w-2.5 h-2.5 rounded-full bg-verified"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (64px) -->
+      <header class="h-topbar bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-lg md:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-md flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden p-sm rounded-md border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded px-md py-xs focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted mr-sm" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search organizational memory" placeholder="Search decisions, sources, or ask OrgMind..." class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+            <kbd class="hidden sm:inline-flex items-center px-xs py-0.5 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-muted dark:text-dark-muted ml-sm shrink-0">⌘K</kbd>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-sm pl-sm border-l border-light-border dark:border-dark-border">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+              ER
+            </div>
+            <span data-design-text-token="label-lg" class="hidden md:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-lg md:p-2xl max-w-7xl w-full mx-auto flex flex-col gap-xl">
+
+        <!-- Page Heading + Table/Timeline Toggle -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-md">
+          <div class="flex flex-col gap-xs">
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">
+              Decision Explorer
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-background/80 dark:text-dark-muted">
+              Browse every captured organizational decision, its reasoning chain, and supporting evidence.
+            </p>
+          </div>
+
+          <!-- View Toggle: Table vs Timeline -->
+          <div role="group" aria-label="View mode" class="inline-flex items-center p-xs rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong self-start sm:self-auto">
+            <button id="btn-view-table" type="button" onclick="setView(&#39;table&#39;)" class="inline-flex items-center gap-xs px-md py-xs rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">table_rows</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Table</span>
+            </button>
+            <button id="btn-view-timeline" type="button" onclick="setView(&#39;timeline&#39;)" class="inline-flex items-center gap-xs px-md py-xs rounded-sm text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">timeline</span>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Timeline</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Top Filters Bar (Date, Team, Tag, Source) -->
+        <section aria-label="Decision filters" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-[0_1px_3px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-md">
+          <div class="flex flex-col gap-xs">
+            <label for="filter-date" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Date range</label>
+            <select id="filter-date" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="all">All Q1 2026</option>
+              <option value="30d">Last 30 days</option>
+              <option value="7d">Last 7 days</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="filter-team" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Team</label>
+            <select id="filter-team" onchange="applyFilters()" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="all">All teams</option>
+              <option value="Engineering">Engineering</option>
+              <option value="Finance">Finance</option>
+              <option value="Legal">Legal &amp; Security</option>
+              <option value="Product">Product</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="filter-tag" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Topic tag</label>
+            <select id="filter-tag" onchange="applyFilters()" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="all">All tags</option>
+              <option value="Billing">Billing</option>
+              <option value="Architecture">Architecture</option>
+              <option value="Compliance">Compliance</option>
+              <option value="API">API</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-xs">
+            <label for="filter-source" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Source</label>
+            <select id="filter-source" onchange="applyFilters()" class="rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+              <option value="all">All sources</option>
+              <option value="Slack">Slack</option>
+              <option value="Docs">Docs</option>
+              <option value="Gmail">Gmail</option>
+              <option value="Meetings">Meetings</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- TABLE VIEW -->
+        <section id="view-table" aria-label="Decisions table" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-border dark:border-dark-border bg-light-surface-subtle dark:bg-dark-surface-subtle">
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Decision title</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Owner</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Date</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Topic tags</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Sources</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted">Status</th>
+                  <th class="px-lg py-md font-label text-label-sm text-light-muted dark:text-dark-muted text-right">Confidence</th>
+                </tr>
+              </thead>
+              <tbody id="decisions-tbody" class="divide-y divide-light-border dark:divide-dark-border">
+                <!-- Row 0 -->
+                <tr data-id="0" data-team="Engineering" data-tag="Billing" data-source="Slack" onclick="openDrawer(0)" class="decision-row hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle cursor-pointer transition-colors duration-state-change">
+                  <td class="px-lg py-md">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Adopt Stripe Billing for usage metering</span>
+                  </td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Marcus Vance</td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">16 Mar</td>
+                  <td class="px-lg py-md">
+                    <span class="px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Billing</span>
+                  </td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">4</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint">
+                      <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Active</span>
+                    </span>
+                  </td>
+                  <td class="px-lg py-md text-right font-mono text-mono-chip text-on-verified-tint dark:text-verified tabular-nums">96%</td>
+                </tr>
+
+                <!-- Row 1 -->
+                <tr data-id="1" data-team="Engineering" data-tag="Architecture" data-source="Docs" onclick="openDrawer(1)" class="decision-row hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle cursor-pointer transition-colors duration-state-change">
+                  <td class="px-lg py-md">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Retain Postgres 16 for immutable audit log</span>
+                  </td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Priya Nair</td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">18 Mar</td>
+                  <td class="px-lg py-md">
+                    <span class="px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Architecture</span>
+                  </td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">3</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint">
+                      <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Active</span>
+                    </span>
+                  </td>
+                  <td class="px-lg py-md text-right font-mono text-mono-chip text-on-verified-tint dark:text-verified tabular-nums">94%</td>
+                </tr>
+
+                <!-- Row 2 -->
+                <tr data-id="2" data-team="Legal" data-tag="Compliance" data-source="Gmail" onclick="openDrawer(2)" class="decision-row hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle cursor-pointer transition-colors duration-state-change">
+                  <td class="px-lg py-md">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">EU data residency SLA threshold set to 99.95%</span>
+                  </td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Elena Rostova</td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">24 Mar</td>
+                  <td class="px-lg py-md">
+                    <span class="px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Compliance</span>
+                  </td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">2</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-conflict-tint text-on-conflict-tint">
+                      <span class="material-symbols-outlined text-[14px] text-conflict" aria-hidden="true">warning</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Disputed</span>
+                    </span>
+                  </td>
+                  <td class="px-lg py-md text-right font-mono text-mono-chip text-conflict tabular-nums">64%</td>
+                </tr>
+
+                <!-- Row 3 -->
+                <tr data-id="3" data-team="Engineering" data-tag="API" data-source="Meetings" onclick="openDrawer(3)" class="decision-row hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle cursor-pointer transition-colors duration-state-change">
+                  <td class="px-lg py-md">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Deprecate webhook v1 signature header on June 30</span>
+                  </td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Elena Rostova</td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">22 Mar</td>
+                  <td class="px-lg py-md">
+                    <span class="px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">API</span>
+                  </td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">3</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint">
+                      <span class="material-symbols-outlined text-[14px] text-verified" aria-hidden="true">check_circle</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Active</span>
+                    </span>
+                  </td>
+                  <td class="px-lg py-md text-right font-mono text-mono-chip text-on-verified-tint dark:text-verified tabular-nums">89%</td>
+                </tr>
+
+                <!-- Row 4 -->
+                <tr data-id="4" data-team="Product" data-tag="Architecture" data-source="Slack" onclick="openDrawer(4)" class="decision-row hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle cursor-pointer transition-colors duration-state-change">
+                  <td class="px-lg py-md">
+                    <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Use in-house feature flags instead of SaaS vendor</span>
+                  </td>
+                  <td class="px-lg py-md font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Devon Brooks</td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-muted dark:text-dark-muted tabular-nums">04 Feb</td>
+                  <td class="px-lg py-md">
+                    <span class="px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Architecture</span>
+                  </td>
+                  <td class="px-lg py-md font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface tabular-nums">2</td>
+                  <td class="px-lg py-md">
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-needs-review-tint text-on-needs-review-tint">
+                      <span class="material-symbols-outlined text-[14px] text-needs-review" aria-hidden="true">history</span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">Superseded</span>
+                    </span>
+                  </td>
+                  <td class="px-lg py-md text-right font-mono text-mono-chip text-on-needs-review-tint dark:text-needs-review tabular-nums">78%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TIMELINE VIEW (toggled) -->
+        <section id="view-timeline" aria-label="Decisions timeline" class="hidden flex flex-col gap-lg pl-md border-l-2 border-light-border-strong dark:border-dark-border-strong ml-sm">
+          <article onclick="openDrawer(2)" class="relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-sm cursor-pointer hover:border-light-primary">
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">24 Mar 2026</span>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-xs">EU data residency SLA threshold set to 99.95%</h3>
+            <p class="font-body text-body-sm text-light-muted dark:text-dark-muted mt-xs">Elena Rostova · Compliance · Disputed (64%)</p>
+          </article>
+          <article onclick="openDrawer(3)" class="relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-sm cursor-pointer hover:border-light-primary">
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">22 Mar 2026</span>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-xs">Deprecate webhook v1 signature header on June 30</h3>
+            <p class="font-body text-body-sm text-light-muted dark:text-dark-muted mt-xs">Elena Rostova · API · Active (89%)</p>
+          </article>
+          <article onclick="openDrawer(1)" class="relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-sm cursor-pointer hover:border-light-primary">
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">18 Mar 2026</span>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-xs">Retain Postgres 16 for immutable audit log</h3>
+            <p class="font-body text-body-sm text-light-muted dark:text-dark-muted mt-xs">Priya Nair · Architecture · Active (94%)</p>
+          </article>
+          <article onclick="openDrawer(0)" class="relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-sm cursor-pointer hover:border-light-primary">
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar 2026</span>
+            <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-xs">Adopt Stripe Billing for usage metering</h3>
+            <p class="font-body text-body-sm text-light-muted dark:text-dark-muted mt-xs">Marcus Vance · Billing · Active (96%)</p>
+          </article>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Right-side Decision Detail Drawer -->
+  <div id="drawer-backdrop" onclick="closeDrawer()" class="fixed inset-0 bg-dark-background/50 z-40 hidden" aria-hidden="true"></div>
+  <aside id="decision-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" class="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-light-surface dark:bg-dark-surface border-l border-light-border dark:border-dark-border-strong shadow-2xl transform translate-x-full transition-transform duration-surface-enter ease-surface-enter flex flex-col">
+    <header class="px-xl py-lg border-b border-light-border dark:border-dark-border flex items-start justify-between gap-md">
+      <div class="flex flex-col gap-xs">
+        <div class="flex items-center gap-sm">
+          <span id="drawer-status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint font-label text-label-sm">Active · 96%</span>
+          <span id="drawer-date" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar 2026</span>
+        </div>
+        <h2 id="drawer-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+          Adopt Stripe Billing for usage metering
+        </h2>
+      </div>
+      <button type="button" onclick="closeDrawer()" aria-label="Close drawer" class="p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="flex-1 overflow-y-auto p-xl flex flex-col gap-xl">
+      <section class="flex flex-col gap-xs">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Decision summary</h3>
+        <p id="drawer-summary" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+          Adopted Stripe Billing for all usage-based enterprise metering, replacing custom cron-based invoice aggregation.
+        </p>
+      </section>
+
+      <section class="flex flex-col gap-xs">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Why it was made</h3>
+        <p id="drawer-why" data-design-text-token="body-md" class="font-body text-body-md text-light-muted dark:text-dark-muted">
+          Native idempotent webhooks and EU tax compliance saved ~6 engineering weeks prior to the Q3 enterprise launch.
+        </p>
+      </section>
+
+      <section class="flex flex-col gap-sm">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Alternatives rejected</h3>
+        <ul id="drawer-rejected" class="list-disc pl-lg flex flex-col gap-xs font-body text-body-sm text-light-muted dark:text-dark-muted">
+          <li>Vendor Y — 12% lower base fee, but lacked Frankfurt data residency guarantees.</li>
+          <li>In-house metering service — Estimated 6 weeks engineering build + reconciliation overhead.</li>
+        </ul>
+      </section>
+
+      <section class="flex flex-col gap-sm">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">People involved</h3>
+        <div id="drawer-people" class="flex flex-wrap gap-sm">
+          <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Marcus Vance (Owner)</span>
+          <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Priya Nair</span>
+          <span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-sm">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Evidence list</h3>
+        <div id="drawer-evidence" class="flex flex-wrap gap-sm">
+          <span class="font-mono text-mono-chip px-sm py-xs rounded-sm bg-source-slack-tint text-on-source-slack-tint">[1] Slack #vendor-eval · 12 Mar</span>
+          <span class="font-mono text-mono-chip px-sm py-xs rounded-sm bg-source-docs-tint text-on-source-docs-tint">[2] Notion RFC-042 · 14 Mar</span>
+          <span class="font-mono text-mono-chip px-sm py-xs rounded-sm bg-source-gmail-tint text-on-source-gmail-tint">[3] Gmail Re: Pricing · 16 Mar</span>
+        </div>
+      </section>
+
+      <section class="flex flex-col gap-sm">
+        <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Related decisions</h3>
+        <div id="drawer-related" class="flex flex-col gap-xs">
+          <button type="button" onclick="openDrawer(3)" class="text-left p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong hover:border-light-primary font-label text-label-lg text-light-primary dark:text-dark-primary">
+            Deprecate webhook v1 signature header on June 30 →
+          </button>
+          <button type="button" onclick="openDrawer(2)" class="text-left p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong hover:border-light-primary font-label text-label-lg text-light-primary dark:text-dark-primary">
+            EU data residency SLA threshold set to 99.95% →
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <script>
+    (function () {
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+
+      themeToggle.addEventListener('click', function () {
+        const isDark = root.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar');
+      const closeBtn = document.getElementById('close-sidebar');
+
+      function setSidebar(open) {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+
+      openBtn.addEventListener('click', function () { setSidebar(true); });
+      closeBtn.addEventListener('click', function () { setSidebar(false); });
+      backdrop.addEventListener('click', function () { setSidebar(false); });
+
+      window.setView = function (mode) {
+        const isTable = mode === 'table';
+        document.getElementById('view-table').classList.toggle('hidden', !isTable);
+        document.getElementById('view-timeline').classList.toggle('hidden', isTable);
+        const btnTable = document.getElementById('btn-view-table');
+        const btnTimeline = document.getElementById('btn-view-timeline');
+        btnTable.className = isTable
+          ? 'inline-flex items-center gap-xs px-md py-xs rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'inline-flex items-center gap-xs px-md py-xs rounded-sm text-light-muted dark:text-dark-muted hover:text-light-on-surface';
+        btnTimeline.className = !isTable
+          ? 'inline-flex items-center gap-xs px-md py-xs rounded-sm bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container'
+          : 'inline-flex items-center gap-xs px-md py-xs rounded-sm text-light-muted dark:text-dark-muted hover:text-light-on-surface';
+      };
+
+      window.applyFilters = function () {
+        const team = document.getElementById('filter-team').value;
+        const tag = document.getElementById('filter-tag').value;
+        const source = document.getElementById('filter-source').value;
+        document.querySelectorAll('.decision-row').forEach(function (row) {
+          const matchTeam = team === 'all' || row.getAttribute('data-team') === team;
+          const matchTag = tag === 'all' || row.getAttribute('data-tag') === tag;
+          const matchSource = source === 'all' || row.getAttribute('data-source') === source;
+          row.classList.toggle('hidden', !(matchTeam && matchTag && matchSource));
+        });
+      };
+
+      const decisions = [
+        {
+          title: 'Adopt Stripe Billing for usage metering',
+          status: 'Active · 96%',
+          date: '16 Mar 2026',
+          summary: 'Adopted Stripe Billing for all usage-based enterprise metering, replacing custom cron-based invoice aggregation.',
+          why: 'Native idempotent webhooks and EU tax compliance saved ~6 engineering weeks prior to the Q3 enterprise launch.',
+          rejected: ['Vendor Y — 12% lower base fee, but lacked Frankfurt data residency.', 'In-house service — 6 weeks engineering build.'],
+          people: ['Marcus Vance (Owner)', 'Priya Nair', 'Elena Rostova']
+        },
+        {
+          title: 'Retain Postgres 16 for immutable audit log',
+          status: 'Active · 94%',
+          date: '18 Mar 2026',
+          summary: 'Kept append-only audit events on partitioned Postgres 16 tables instead of migrating to a separate NoSQL store.',
+          why: 'Transactional consistency with customer billing tables and existing SQL compliance queries.',
+          rejected: ['DynamoDB — Eventual consistency across billing joins.', 'ClickHouse — Overkill for current 20M row/month volume.'],
+          people: ['Priya Nair (Owner)', 'Marcus Vance']
+        },
+        {
+          title: 'EU data residency SLA threshold set to 99.95%',
+          status: 'Disputed · 64%',
+          date: '24 Mar 2026',
+          summary: 'Conflicting SLA targets surfaced between Legal email (99.95%) and Q2 Security Deck (99.9%).',
+          why: 'Enterprise Frankfurt customers requested 99.95% in redlines; infrastructure team has not signed off.',
+          rejected: ['99.99% multi-region active-active — Too costly for Q2.'],
+          people: ['Elena Rostova (Owner)', 'Legal Counsel']
+        },
+        {
+          title: 'Deprecate webhook v1 signature header on June 30',
+          status: 'Active · 89%',
+          date: '22 Mar 2026',
+          summary: 'Sunset legacy HMAC-SHA1 webhook header in favor of timestamped SHA-256 signatures.',
+          why: 'Eliminates replay-attack surface identified in Q1 penetration test.',
+          rejected: ['Indefinite dual-support — Keeps legacy verification code active.'],
+          people: ['Elena Rostova (Owner)', 'Devon Brooks']
+        },
+        {
+          title: 'Use in-house feature flags instead of SaaS vendor',
+          status: 'Superseded · 78%',
+          date: '04 Feb 2026',
+          summary: 'Initially built JSON-backed feature flags in Redis; superseded in March by LaunchDarkly rollout.',
+          why: 'Needed per-organization targeting and audit trails for enterprise rollouts.',
+          rejected: ['Continued custom Redis flags — Lacked RBAC and audit log.'],
+          people: ['Devon Brooks (Owner)', 'Priya Nair']
+        }
+      ];
+
+      window.openDrawer = function (idx) {
+        const d = decisions[idx] || decisions[0];
+        document.getElementById('drawer-title').textContent = d.title;
+        document.getElementById('drawer-status').textContent = d.status;
+        document.getElementById('drawer-date').textContent = d.date;
+        document.getElementById('drawer-summary').textContent = d.summary;
+        document.getElementById('drawer-why').textContent = d.why;
+        document.getElementById('drawer-rejected').innerHTML = d.rejected.map(function (r) { return '<li>' + r + '</li>'; }).join('');
+        document.getElementById('drawer-people').innerHTML = d.people.map(function (p) {
+          return '<span class="px-md py-xs rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">' + p + '</span>';
+        }).join('');
+        document.getElementById('drawer-backdrop').classList.remove('hidden');
+        document.getElementById('decision-drawer').classList.remove('translate-x-full');
+      };
+
+      window.closeDrawer = function () {
+        document.getElementById('drawer-backdrop').classList.add('hidden');
+        document.getElementById('decision-drawer').classList.add('translate-x-full');
+      };
+    })();
+  </script>
+
+
+</body></html>

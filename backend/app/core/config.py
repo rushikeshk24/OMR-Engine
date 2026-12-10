@@ -1,0 +1,119 @@
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables and .env."""
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "OrgMind"
+    app_env: str = "development"
+    debug: bool = False
+
+    api_host: str = "0.0.0.0"
+    api_port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    # PostgreSQL
+    database_url: str = Field(
+        default="postgresql+psycopg://orgmind:orgmind_dev_password@localhost:5432/orgmind"
+    )
+
+    # Redis & Celery
+    redis_url: str = "redis://localhost:6379/0"
+    celery_broker_url: str = "redis://localhost:6379/0"
+    celery_result_backend: str = "redis://localhost:6379/1"
+
+    # Neo4j
+    neo4j_uri: str = "bolt://localhost:7687"
+    neo4j_user: str = "neo4j"
+    neo4j_password: str = "orgmind_dev_password"
+
+    # ChromaDB
+    chroma_host: str = "localhost"
+    chroma_port: int = 8001
+    chroma_collection: str = "org_chunks"
+
+    # Security (override via env in staging/production)
+    jwt_secret_key: str = "dev-only-insecure-secret-change-in-production-32b"
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_expire_minutes: int = 60
+    token_encryption_key: str = ""
+
+    # OAuth Connectors (read-only scopes)
+    oauth_redirect_base_url: str = "http://localhost:8000"
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+
+    # Classifier Agent
+    classifier_relevance_threshold: float = 0.55
+    classifier_version: str = "1.0.0"
+
+    # Extractor Agent
+    anthropic_api_key: str = ""
+    extractor_provider: str = "anthropic"
+    extractor_model: str = "claude-sonnet-4-20250514"
+    extractor_version: str = "1.0.0"
+    extractor_max_retries: int = 3
+
+    # Reasoning Linker Agent
+    linker_version: str = "1.0.0"
+    linker_duplicate_threshold: float = 0.72
+    linker_uncertain_threshold: float = 0.45
+    linker_related_threshold: float = 0.30
+    linker_time_window_days: int = 21
+    linker_low_confidence_threshold: float = 0.65
+
+    # Graph Builder Agent
+    graph_builder_version: str = "1.0.0"
+    graph_builder_max_retries: int = 3
+
+    # Embedder Agent
+    embedding_provider: str = "openai"
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 1536
+    openai_api_key: str = ""
+    voyage_api_key: str = ""
+    embedder_version: str = "1.0.0"
+    embedder_chunk_target_tokens: int = 400
+    embedder_chunk_overlap_tokens: int = 60
+    embedder_max_retries: int = 3
+
+    # LangGraph Orchestrator
+    orchestrator_version: str = "1.0.0"
+    orchestrator_max_stage_retries: int = 3
+    orchestrator_retry_base_delay_seconds: float = 0.25
+
+    # Query Intent Router (Phase 4)
+    query_router_provider: str = "anthropic"
+    query_router_model: str = "claude-sonnet-4-20250514"
+    query_router_version: str = "1.0.0"
+    query_router_confidence_threshold: float = 0.55
+    query_router_allow_rule_fallback: bool = False
+    query_router_max_retries: int = 3
+
+    # GraphRAG Retrieval & Answer Synthesis (Phase 4)
+    retrieval_vector_top_k: int = 8
+    retrieval_similarity_threshold: float = 0.0
+    retrieval_max_context_tokens: int = 2400
+    answer_provider: str = "anthropic"
+    answer_model: str = "claude-sonnet-4-20250514"
+    answer_max_retries: int = 3
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

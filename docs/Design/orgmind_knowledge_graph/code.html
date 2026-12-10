@@ -1,0 +1,563 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind — Knowledge Graph</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/50 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar Navigation (248px) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-sidebar bg-light-surface dark:bg-dark-surface border-r border-light-border dark:border-dark-border flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:min-h-[1024px] transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl p-lg">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-deep-teal text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind</span>
+          </a>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="../ask/Ask.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+          </a>
+          <a href="../decisions/Decisions.html" class="flex items-center justify-between px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fact_check</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Decisions</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-xs rounded-full bg-accent-coral text-on-accent-coral">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+            </span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">account_tree</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Knowledge Graph</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Impact Analysis</span>
+          </a>
+          <a href="../sources/Sources.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sources</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_toy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Agents</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Workspace Pill -->
+      <div class="p-lg border-t border-light-border dark:border-dark-border">
+        <div class="flex items-center justify-between px-sm py-xs rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Acme Engineering</span>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">20,604 items</span>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sync active" class="inline-block w-2.5 h-2.5 rounded-full bg-verified"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (64px) -->
+      <header class="h-topbar bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-lg md:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-md flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden p-sm rounded-md border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded px-md py-xs focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted mr-sm" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search organizational memory" placeholder="Search decisions, sources, or ask OrgMind..." class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+            <kbd class="hidden sm:inline-flex items-center px-xs py-0.5 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-muted dark:text-dark-muted ml-sm shrink-0">⌘K</kbd>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-sm pl-sm border-l border-light-border dark:border-dark-border">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+              ER
+            </div>
+            <span data-design-text-token="label-lg" class="hidden md:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Full-Screen Graph Workspace -->
+      <main class="flex-1 p-md md:p-lg grid grid-cols-1 lg:grid-cols-12 gap-lg items-stretch min-h-[calc(1024px-64px)]" data-stitch-vh="min-h-[calc(1024px-64px)]===min-h-[calc(100vh-64px)]">
+
+        <!-- Left Filter Panel (3 cols on lg) -->
+        <aside aria-label="Graph filters" class="lg:col-span-3 bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-lg">
+          <div class="flex items-center justify-between">
+            <h1 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Knowledge Graph</h1>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">9 nodes</span>
+          </div>
+
+          <!-- Search Box -->
+          <div class="flex flex-col gap-xs">
+            <label for="graph-search" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Filter nodes</label>
+            <input id="graph-search" type="search" oninput="filterNodes()" placeholder="Search Stripe, RFC, Marcus..." class="w-full rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong px-md py-xs font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+          </div>
+
+          <!-- Node-type Checkboxes -->
+          <div class="flex flex-col gap-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Node types</span>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="flex items-center gap-sm">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="#0E7C86"></circle></svg>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">People (circle)</span>
+              </span>
+              <input type="checkbox" checked data-type-filter="person" onchange="filterNodes()" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="flex items-center gap-sm">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 15,8 8,15 1,8" fill="#FF4D6D"></polygon></svg>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Decisions (diamond)</span>
+              </span>
+              <input type="checkbox" checked data-type-filter="decision" onchange="filterNodes()" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="flex items-center gap-sm">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2" fill="#16A34A"></rect></svg>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Projects (square)</span>
+              </span>
+              <input type="checkbox" checked data-type-filter="project" onchange="filterNodes()" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-[16px] text-source-docs" aria-hidden="true">description</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Documents (page)</span>
+              </span>
+              <input type="checkbox" checked data-type-filter="document" onchange="filterNodes()" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+
+            <label class="flex items-center justify-between cursor-pointer">
+              <span class="flex items-center gap-sm">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 14,4.5 14,11.5 8,15 2,11.5 2,4.5" fill="#7C3AED"></polygon></svg>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Vendors (hexagon)</span>
+              </span>
+              <input type="checkbox" checked data-type-filter="vendor" onchange="filterNodes()" class="w-4 h-4 rounded-sm text-light-primary focus:ring-light-primary">
+            </label>
+          </div>
+
+          <!-- Depth Slider -->
+          <div class="flex flex-col gap-xs pt-sm border-t border-light-border dark:border-dark-border">
+            <div class="flex items-center justify-between">
+              <label for="depth-slider" data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Graph depth</label>
+              <span id="depth-value" data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-primary dark:text-dark-primary">2 hops</span>
+            </div>
+            <input id="depth-slider" type="range" min="1" max="3" value="2" oninput="document.getElementById(&#39;depth-value&#39;).textContent = this.value + (this.value === &#39;1&#39; ? &#39; hop&#39; : &#39; hops&#39;)" class="w-full accent-deep-teal">
+          </div>
+
+          <!-- Edge Legend -->
+          <div class="flex flex-col gap-xs pt-sm border-t border-light-border dark:border-dark-border">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Relationships</span>
+            <div class="grid grid-cols-2 gap-xs">
+              <span class="font-mono text-mono-chip text-deep-teal dark:text-dark-primary">● decided</span>
+              <span class="font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface"><span class="text-accent-coral" aria-hidden="true">●</span> depends on</span>
+              <span class="font-mono text-mono-chip text-source-docs">● mentioned in</span>
+              <span class="font-mono text-mono-chip text-on-needs-review-tint dark:text-needs-review">● replaced by</span>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Center Interactive Graph Canvas (6 cols on lg) -->
+        <section aria-label="Interactive knowledge graph canvas" class="lg:col-span-6 relative bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded shadow-[0_1px_3px_rgba(15,23,42,0.05)] overflow-hidden min-h-[520px] flex flex-col">
+          <!-- Zoom Controls Top-Right -->
+          <div class="absolute top-md right-md z-10 flex items-center gap-xs bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded p-xs shadow-sm">
+            <button type="button" onclick="zoomGraph(0.15)" aria-label="Zoom in" class="w-8 h-8 rounded-sm hover:bg-light-surface-subtle dark:hover:bg-dark-border flex items-center justify-center text-light-on-surface dark:text-dark-on-surface">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            </button>
+            <button type="button" onclick="zoomGraph(-0.15)" aria-label="Zoom out" class="w-8 h-8 rounded-sm hover:bg-light-surface-subtle dark:hover:bg-dark-border flex items-center justify-center text-light-on-surface dark:text-dark-on-surface">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">remove</span>
+            </button>
+            <button type="button" onclick="resetZoom()" aria-label="Reset zoom" class="px-sm h-8 rounded-sm hover:bg-light-surface-subtle dark:hover:bg-dark-border font-mono text-mono-chip text-light-muted dark:text-dark-muted">
+              100%
+            </button>
+          </div>
+
+          <!-- Interactive SVG Graph -->
+          <svg id="graph-svg" viewBox="0 0 700 540" class="w-full h-full flex-1 bg-light-surface-subtle dark:bg-dark-background" role="img" aria-label="Interactive organizational knowledge graph">
+            <defs>
+              <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <circle cx="2" cy="2" r="1" fill="#CBD5E1" fill-opacity="0.55"></circle>
+              </pattern>
+            </defs>
+            <rect width="700" height="540" fill="url(#dot-grid)"></rect>
+
+            <g id="graph-viewport" transform="translate(0,0) scale(1)">
+              <!-- Colored Labeled Edges -->
+              <!-- Marcus -> Adopt Stripe Billing (decided) -->
+              <line x1="150" y1="120" x2="340" y2="230" stroke="#0E7C86" stroke-width="2"></line>
+              <text x="220" y="165" class="fill-deep-teal dark:fill-dark-primary font-mono text-[10px]">decided</text>
+
+              <!-- Adopt Stripe Billing -> Usage Metering (depends on) -->
+              <line x1="340" y1="230" x2="540" y2="140" stroke="#FF4D6D" stroke-width="2"></line>
+              <text x="425" y="172" class="fill-accent-coral font-mono text-[10px]">depends on</text>
+
+              <!-- Adopt Stripe Billing -> Notion RFC-042 (mentioned in) -->
+              <line x1="340" y1="230" x2="170" y2="370" stroke="#2563EB" stroke-width="2" stroke-dasharray="4 3"></line>
+              <text x="210" y="315" class="fill-source-docs font-mono text-[10px]">mentioned in</text>
+
+              <!-- Adopt Stripe Billing -> Stripe Vendor (depends on) -->
+              <line x1="340" y1="230" x2="520" y2="360" stroke="#FF4D6D" stroke-width="2"></line>
+              <text x="415" y="310" class="fill-accent-coral font-mono text-[10px]">depends on</text>
+
+              <!-- Vendor Y -> Stripe Vendor (replaced by) -->
+              <line x1="340" y1="440" x2="520" y2="360" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 3"></line>
+              <text x="415" y="420" class="fill-on-needs-review-tint dark:fill-needs-review font-mono text-[10px]">replaced by</text>
+
+              <!-- Elena -> Deprecate Webhook v1 (decided) -->
+              <line x1="150" y1="120" x2="170" y2="370" stroke="#2563EB" stroke-width="1.5" stroke-opacity="0.5"></line>
+
+              <!-- NODES -->
+              <!-- 1. Person (Circle): Marcus Vance -->
+              <g class="graph-node cursor-pointer" data-node-id="marcus" data-type="person" data-label="Marcus Vance" onclick="selectNode(&#39;marcus&#39;)">
+                <circle cx="150" cy="120" r="24" fill="#0E7C86" stroke="#FFFFFF" stroke-width="2.5"></circle>
+                <text x="150" y="124" text-anchor="middle" class="fill-white font-label text-[11px] font-semibold">MV</text>
+                <text x="150" y="160" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px]">Marcus Vance</text>
+              </g>
+
+              <!-- 2. Decision (Diamond): Adopt Stripe Billing -->
+              <g class="graph-node cursor-pointer" data-node-id="stripe-decision" data-type="decision" data-label="Adopt Stripe Billing" onclick="selectNode(&#39;stripe-decision&#39;)">
+                <polygon points="340,196 376,230 340,264 304,230" fill="#FF4D6D" stroke="#FFFFFF" stroke-width="2.5"></polygon>
+                <text x="340" y="234" text-anchor="middle" class="fill-light-on-surface font-mono text-[10px] font-semibold">DEC-42</text>
+                <text x="340" y="282" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px] font-semibold">Adopt Stripe Billing</text>
+              </g>
+
+              <!-- 3. Project (Square): Usage Metering -->
+              <g class="graph-node cursor-pointer" data-node-id="usage-metering" data-type="project" data-label="Usage Metering" onclick="selectNode(&#39;usage-metering&#39;)">
+                <rect x="516" y="116" width="48" height="48" rx="8" fill="#16A34A" stroke="#FFFFFF" stroke-width="2.5"></rect>
+                <text x="540" y="144" text-anchor="middle" class="fill-white font-mono text-[10px]">PROJ</text>
+                <text x="540" y="180" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px]">Usage Metering</text>
+              </g>
+
+              <!-- 4. Document (Page Icon): Notion RFC-042 -->
+              <g class="graph-node cursor-pointer" data-node-id="rfc-042" data-type="document" data-label="Notion RFC-042" onclick="selectNode(&#39;rfc-042&#39;)">
+                <rect x="148" y="346" width="44" height="52" rx="6" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5"></rect>
+                <line x1="158" y1="364" x2="182" y2="364" stroke="#FFFFFF" stroke-width="2"></line>
+                <line x1="158" y1="373" x2="182" y2="373" stroke="#FFFFFF" stroke-width="2"></line>
+                <line x1="158" y1="382" x2="174" y2="382" stroke="#FFFFFF" stroke-width="2"></line>
+                <text x="170" y="414" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px]">Notion RFC-042</text>
+              </g>
+
+              <!-- 5. Vendor (Hexagon): Stripe -->
+              <g class="graph-node cursor-pointer" data-node-id="vendor-stripe" data-type="vendor" data-label="Stripe" onclick="selectNode(&#39;vendor-stripe&#39;)">
+                <polygon points="520,332 546,346 546,374 520,388 494,374 494,346" fill="#7C3AED" stroke="#FFFFFF" stroke-width="2.5"></polygon>
+                <text x="520" y="364" text-anchor="middle" class="fill-white font-mono text-[10px]">VND</text>
+                <text x="520" y="405" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px]">Stripe</text>
+              </g>
+
+              <!-- 6. Vendor (Hexagon): Vendor Y -->
+              <g class="graph-node cursor-pointer" data-node-id="vendor-y" data-type="vendor" data-label="Vendor Y" onclick="selectNode(&#39;vendor-y&#39;)">
+                <polygon points="340,414 364,427 364,453 340,466 316,453 316,427" fill="#64748B" stroke="#FFFFFF" stroke-width="2.5"></polygon>
+                <text x="340" y="444" text-anchor="middle" class="fill-white font-mono text-[10px]">OLD</text>
+                <text x="340" y="482" text-anchor="middle" class="fill-light-on-surface dark:fill-dark-on-surface font-label text-[11px]">Vendor Y</text>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Mini-map Bottom-Right -->
+          <div aria-label="Graph mini-map" class="absolute bottom-md right-md z-10 w-36 h-24 rounded bg-light-surface/95 dark:bg-dark-surface/95 border border-light-border dark:border-dark-border-strong shadow-md p-xs hidden sm:flex flex-col justify-between">
+            <svg viewBox="0 0 140 80" class="w-full h-full">
+              <rect x="2" y="2" width="136" height="76" rx="4" fill="none" stroke="#0E7C86" stroke-width="1" stroke-dasharray="2 2"></rect>
+              <circle cx="30" cy="20" r="3" fill="#0E7C86"></circle>
+              <polygon points="68,28 73,33 68,38 63,33" fill="#FF4D6D"></polygon>
+              <rect x="104" y="18" width="6" height="6" fill="#16A34A"></rect>
+              <rect x="30" y="50" width="5" height="7" fill="#2563EB"></rect>
+              <polygon points="104,50 108,53 108,57 104,60 100,57 100,53" fill="#7C3AED"></polygon>
+            </svg>
+          </div>
+        </section>
+
+        <!-- Right Selected Node Details Panel (3 cols on lg) -->
+        <aside aria-label="Selected node details" class="lg:col-span-3 bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-lg shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex flex-col gap-lg">
+          <header class="flex items-start justify-between gap-sm pb-md border-b border-light-border dark:border-dark-border">
+            <div class="flex flex-col gap-xs">
+              <span id="detail-type" data-design-text-token="mono-chip" class="font-mono text-mono-chip px-sm py-0.5 rounded-sm bg-accent-coral-tint text-on-accent-coral self-start">Decision · Diamond</span>
+              <h2 id="detail-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Adopt Stripe Billing
+              </h2>
+            </div>
+          </header>
+
+          <p id="detail-desc" data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">
+            Selected Stripe Billing for usage-based metering and EU VAT compliance ahead of Q3 launch.
+          </p>
+
+          <div class="flex flex-col gap-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Connected edges</span>
+            <ul id="detail-edges" class="flex flex-col gap-xs font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface">
+              <li class="p-xs rounded-sm bg-light-surface-subtle dark:bg-dark-surface-subtle">← decided by Marcus Vance</li>
+              <li class="p-xs rounded-sm bg-light-surface-subtle dark:bg-dark-surface-subtle">→ depends on Usage Metering</li>
+              <li class="p-xs rounded-sm bg-light-surface-subtle dark:bg-dark-surface-subtle">→ mentioned in Notion RFC-042</li>
+            </ul>
+          </div>
+
+          <a href="../decision-detail/DecisionDetail.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="mt-auto inline-flex items-center justify-center gap-xs px-md py-sm rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity duration-state-change">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Open full record</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </aside>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+
+      themeToggle.addEventListener('click', function () {
+        const isDark = root.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar');
+      const closeBtn = document.getElementById('close-sidebar');
+
+      function setSidebar(open) {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+
+      openBtn.addEventListener('click', function () { setSidebar(true); });
+      closeBtn.addEventListener('click', function () { setSidebar(false); });
+      backdrop.addEventListener('click', function () { setSidebar(false); });
+
+      let scale = 1;
+      const viewport = document.getElementById('graph-viewport');
+      window.zoomGraph = function (delta) {
+        scale = Math.min(1.6, Math.max(0.6, scale + delta));
+        viewport.setAttribute('transform', 'translate(0,0) scale(' + scale.toFixed(2) + ')');
+      };
+      window.resetZoom = function () {
+        scale = 1;
+        viewport.setAttribute('transform', 'translate(0,0) scale(1)');
+      };
+
+      const nodeData = {
+        'marcus': {
+          type: 'Person · Circle',
+          title: 'Marcus Vance',
+          desc: 'VP of Engineering and primary decision owner for billing architecture and vendor evaluation.',
+          edges: ['→ decided Adopt Stripe Billing', '→ authored Slack #vendor-eval']
+        },
+        'stripe-decision': {
+          type: 'Decision · Diamond',
+          title: 'Adopt Stripe Billing',
+          desc: 'Selected Stripe Billing for usage-based metering and EU VAT compliance ahead of Q3 launch.',
+          edges: ['← decided by Marcus Vance', '→ depends on Usage Metering', '→ mentioned in Notion RFC-042']
+        },
+        'usage-metering': {
+          type: 'Project · Square',
+          title: 'Usage Metering',
+          desc: 'Q3 enterprise billing initiative tracking real-time API call overages and seat tiers.',
+          edges: ['← depends on Adopt Stripe Billing']
+        },
+        'rfc-042': {
+          type: 'Document · Page',
+          title: 'Notion RFC-042',
+          desc: 'Engineering architecture RFC comparing Stripe Billing, Vendor Y, and in-house metering.',
+          edges: ['← mentioned in Adopt Stripe Billing']
+        },
+        'vendor-stripe': {
+          type: 'Vendor · Hexagon',
+          title: 'Stripe',
+          desc: 'Selected billing & metering provider with Frankfurt EU residency and SOC 2 Type II.',
+          edges: ['← depends on Adopt Stripe Billing', '← replaced Vendor Y']
+        },
+        'vendor-y': {
+          type: 'Vendor · Hexagon',
+          title: 'Vendor Y',
+          desc: 'Rejected billing vendor due to missing EU data residency guarantees until Q4.',
+          edges: ['→ replaced by Stripe']
+        }
+      };
+
+      window.selectNode = function (id) {
+        const info = nodeData[id];
+        if (!info) return;
+        document.getElementById('detail-type').textContent = info.type;
+        document.getElementById('detail-title').textContent = info.title;
+        document.getElementById('detail-desc').textContent = info.desc;
+        document.getElementById('detail-edges').innerHTML = info.edges.map(function (e) {
+          return '<li class="p-xs rounded-sm bg-light-surface-subtle dark:bg-dark-surface-subtle">' + e + '</li>';
+        }).join('');
+      };
+
+      window.filterNodes = function () {
+        const query = document.getElementById('graph-search').value.toLowerCase();
+        const activeTypes = Array.from(document.querySelectorAll('[data-type-filter]:checked')).map(function (cb) {
+          return cb.getAttribute('data-type-filter');
+        });
+        document.querySelectorAll('.graph-node').forEach(function (node) {
+          const type = node.getAttribute('data-type');
+          const label = node.getAttribute('data-label').toLowerCase();
+          const show = activeTypes.includes(type) && (!query || label.includes(query));
+          node.style.opacity = show ? '1' : '0.15';
+        });
+      };
+    })();
+  </script>
+
+
+</body></html>

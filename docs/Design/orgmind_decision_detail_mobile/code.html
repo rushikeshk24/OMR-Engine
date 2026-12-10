@@ -1,0 +1,426 @@
+<!DOCTYPE html><html lang="en" class="light"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind Mobile — Decision Detail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <style>
+    .material-symbols-rounded {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+    .material-symbols-rounded.filled {
+      font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background dark:bg-dark-background dark:text-dark-on-background font-body antialiased transition-colors duration-state-change">
+  <div class="min-h-[884px] flex flex-col max-w-[390px] mx-auto relative bg-light-background dark:bg-dark-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Compact Mobile Header -->
+    <header class="sticky top-0 z-30 h-14 px-4 bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur border-b border-light-border dark:border-dark-border flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <a href="../mobile-dashboard/DashboardMobile.html" aria-label="Back to dashboard" class="w-8 h-8 rounded-lg flex items-center justify-center text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle transition-colors duration-state-change">
+          <span class="material-symbols-rounded text-[20px]">arrow_back</span>
+        </a>
+        <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">DEC-042</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <a href="../mobile-ask/AskMobile.html" aria-label="Ask about this decision" class="w-9 h-9 rounded-lg flex items-center justify-center text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle transition-colors duration-state-change">
+          <span class="material-symbols-rounded text-[20px]">chat_bubble</span>
+        </a>
+        <button id="themeToggle" type="button" aria-label="Toggle dark mode" class="w-9 h-9 rounded-lg flex items-center justify-center text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle transition-colors duration-state-change">
+          <span id="themeIcon" class="material-symbols-rounded text-[20px]">dark_mode</span>
+        </button>
+        <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+          ER
+        </div>
+      </div>
+    </header>
+
+    <!-- Decision Header & Tabs -->
+    <div class="bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-4 pt-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-verified-tint text-on-verified-tint font-label text-label-sm">
+          <span class="material-symbols-rounded text-[14px]">verified</span>
+          Active · 96%
+        </span>
+        <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar 2026</span>
+      </div>
+
+      <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mt-2.5">
+        Adopt Stripe Billing for usage-based metering
+      </h1>
+
+      <div class="flex items-center gap-2.5 mt-3">
+        <div class="w-7 h-7 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+          MV
+        </div>
+        <div class="text-light-muted dark:text-dark-muted font-label text-label-sm">
+          <span class="text-light-on-surface dark:text-dark-on-surface font-medium">Marcus Vance</span> · Billing Lead
+        </div>
+      </div>
+
+      <!-- Horizontal Scrollable 5-Tab Bar -->
+      <div class="flex gap-5 overflow-x-auto no-scrollbar mt-4 -mx-4 px-4" role="tablist" aria-label="Decision sections">
+        <button type="button" role="tab" data-tab="overview" aria-selected="false" class="tab-btn shrink-0 pb-2.5 border-b-2 border-transparent font-label text-label-lg text-light-muted dark:text-dark-muted">
+          Overview
+        </button>
+        <button type="button" role="tab" data-tab="reasoning" aria-selected="true" class="tab-btn shrink-0 pb-2.5 border-b-2 border-light-primary dark:border-dark-primary font-label text-label-lg text-light-primary dark:text-dark-primary">
+          Reasoning
+        </button>
+        <button type="button" role="tab" data-tab="evidence" aria-selected="false" class="tab-btn shrink-0 pb-2.5 border-b-2 border-transparent font-label text-label-lg text-light-muted dark:text-dark-muted">
+          Evidence (3)
+        </button>
+        <button type="button" role="tab" data-tab="dependencies" aria-selected="false" class="tab-btn shrink-0 pb-2.5 border-b-2 border-transparent font-label text-label-lg text-light-muted dark:text-dark-muted">
+          Dependencies
+        </button>
+        <button type="button" role="tab" data-tab="history" aria-selected="false" class="tab-btn shrink-0 pb-2.5 border-b-2 border-transparent font-label text-label-lg text-light-muted dark:text-dark-muted">
+          History
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Tab Panels -->
+    <main class="flex-1 px-4 pt-4 pb-24 space-y-4">
+      <!-- Reasoning Panel (Default Active) -->
+      <section id="panel-reasoning" class="tab-panel space-y-3" aria-label="Reasoning flow">
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm">
+          <span class="font-mono text-mono-chip text-light-primary dark:text-dark-primary">01 · Context</span>
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface mt-1">Legacy flat-tier billing blocked enterprise expansion</h2>
+          <p class="font-body text-body-sm text-light-muted dark:text-dark-muted mt-1.5">
+            Enterprise customers requested per-seat + API call metering with real-time usage alerts and EU Frankfurt residency.
+          </p>
+        </div>
+
+        <div class="flex justify-center text-light-muted dark:text-dark-muted" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">arrow_downward</span>
+        </div>
+
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm">
+          <span class="font-mono text-mono-chip text-light-primary dark:text-dark-primary">02 · Options</span>
+          <ul class="mt-2 space-y-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+            <li class="flex items-center justify-between">
+              <span>1. Stripe Billing (Vendor X)</span>
+              <span class="px-2 py-0.5 rounded-full bg-verified-tint text-on-verified-tint font-label text-label-sm">Selected</span>
+            </li>
+            <li class="flex items-center justify-between text-light-muted dark:text-dark-muted">
+              <span>2. Vendor Y Metering</span>
+              <span class="font-label text-label-sm">Rejected</span>
+            </li>
+            <li class="flex items-center justify-between text-light-muted dark:text-dark-muted">
+              <span>3. In-house Kafka meter</span>
+              <span class="font-label text-label-sm">Rejected</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="flex justify-center text-light-muted dark:text-dark-muted" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">arrow_downward</span>
+        </div>
+
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm space-y-2.5">
+          <span class="font-mono text-mono-chip text-light-primary dark:text-dark-primary">03 · Arguments for / against</span>
+          <div class="p-2.5 rounded-md bg-verified-tint/60 dark:bg-dark-surface-subtle">
+            <p class="font-label text-label-sm text-on-verified-tint dark:text-verified">For Stripe Billing</p>
+            <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-0.5">118ms p95 EU webhook latency; 18% 2-year volume discount.</p>
+          </div>
+          <div class="p-2.5 rounded-md bg-conflict-tint/60 dark:bg-dark-surface-subtle">
+            <p class="font-label text-label-sm text-on-conflict-tint dark:text-conflict">Against Vendor Y</p>
+            <p class="font-body text-body-sm text-balance text-light-on-surface dark:text-dark-on-surface mt-0.5">US-only ingestion requires 6-week custom proxy build.</p>
+          </div>
+        </div>
+
+        <div class="flex justify-center text-light-muted dark:text-dark-muted" aria-hidden="true">
+          <span class="material-symbols-rounded text-[18px]">arrow_downward</span>
+        </div>
+
+        <div class="bg-light-surface dark:bg-dark-surface border border-verified/40 rounded-DEFAULT p-4 shadow-sm">
+          <span class="font-mono text-mono-chip text-on-verified-tint dark:text-verified">04 · Final call</span>
+          <p class="font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface mt-1">
+            Adopt Stripe Billing as primary metering engine; ship v1 by 15 Apr 2026.
+          </p>
+        </div>
+      </section>
+
+      <!-- Evidence Panel -->
+      <section id="panel-evidence" class="tab-panel hidden space-y-3" aria-label="Evidence cards">
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-sm bg-source-slack-tint text-on-source-slack-tint font-mono text-mono-chip">Slack · #vendor-eval</span>
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">12 Mar · 14:22</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-2.5 leading-relaxed">
+            &#34;Load test results are in: <mark class="bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-1 rounded-sm">Stripe Billing hit 118ms p95 in Frankfurt</mark>, while Vendor Y still needs a custom EU proxy.&#34;
+          </p>
+          <p class="font-label text-label-sm text-light-muted dark:text-dark-muted mt-2">— Marcus Vance</p>
+        </div>
+
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-sm bg-source-docs-tint text-on-source-docs-tint font-mono text-mono-chip">Notion · RFC-042</span>
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">14 Mar · 09:15</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-2.5 leading-relaxed">
+            &#34;Building and maintaining a regional proxy <mark class="bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-1 rounded-sm">adds 6 engineering weeks</mark> and delays Q2 enterprise launches.&#34;
+          </p>
+          <p class="font-label text-label-sm text-light-muted dark:text-dark-muted mt-2">— Priya Patel</p>
+        </div>
+
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm">
+          <div class="flex items-center justify-between">
+            <span class="px-2 py-0.5 rounded-sm bg-source-gmail-tint text-on-source-gmail-tint font-mono text-mono-chip">Gmail · Re: Pricing</span>
+            <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar · 11:40</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface mt-2.5 leading-relaxed">
+            &#34;Signed off on the <mark class="bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container px-1 rounded-sm">18% 2-year volume discount</mark> with Stripe enterprise rep.&#34;
+          </p>
+          <p class="font-label text-label-sm text-light-muted dark:text-dark-muted mt-2">— David Chen (CFO)</p>
+        </div>
+      </section>
+
+      <!-- Overview Panel -->
+      <section id="panel-overview" class="tab-panel hidden space-y-3" aria-label="Overview">
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm space-y-2">
+          <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Summary</h2>
+          <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface leading-relaxed">
+            Acme Engineering standardized on Stripe Billing for usage-based API and seat metering, replacing legacy flat-rate subscriptions while satisfying EU Frankfurt residency requirements.
+          </p>
+          <div class="flex flex-wrap gap-1.5 pt-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border font-label text-label-sm">Billing</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border font-label text-label-sm">EU Residency</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border font-label text-label-sm">Q2 Launch</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dependencies Panel -->
+      <section id="panel-dependencies" class="tab-panel hidden space-y-3" aria-label="Dependencies">
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">Affected systems (4)</h2>
+            <a href="../impact-analysis/ImpactAnalysis.html" class="font-label text-label-sm text-light-primary dark:text-dark-primary">Impact view →</a>
+          </div>
+          <div class="p-2.5 rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Metering Webhook Worker</span>
+            <span class="px-2 py-0.5 rounded-full bg-conflict-tint text-on-conflict-tint font-label text-label-sm">High</span>
+          </div>
+          <div class="p-2.5 rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle flex items-center justify-between">
+            <span class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Customer Portal Invoices</span>
+            <span class="px-2 py-0.5 rounded-full bg-needs-review-tint text-on-needs-review-tint font-label text-label-sm">Medium</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- History Panel -->
+      <section id="panel-history" class="tab-panel hidden space-y-3" aria-label="History">
+        <div class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded-DEFAULT p-4 shadow-sm space-y-3">
+          <div class="flex items-start gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-verified mt-2 shrink-0" aria-hidden="true"></span>
+            <div>
+              <p class="font-body text-body-sm font-medium text-light-on-surface dark:text-dark-on-surface">Verified by Elena Rostova</p>
+              <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar 2026 · 15:04</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary mt-2 shrink-0" aria-hidden="true"></span>
+            <div>
+              <p class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">Extracted from 3 sources by Reasoning Linker</p>
+              <span class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar 2026 · 11:45</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed 5-item Bottom Tab Bar -->
+    <nav aria-label="Mobile primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] h-16 bg-light-surface/95 dark:bg-dark-surface/95 backdrop-blur border-t border-light-border dark:border-dark-border z-30 grid grid-cols-5 items-center px-1">
+      <a href="../mobile-dashboard/DashboardMobile.html" class="flex flex-col items-center justify-center gap-0.5 py-1 text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+        <span class="px-3 py-0.5 flex items-center justify-center">
+          <span class="material-symbols-rounded text-[20px]">home</span>
+        </span>
+        <span class="font-label text-[11px]">Home</span>
+      </a>
+      <a href="../mobile-ask/AskMobile.html" class="flex flex-col items-center justify-center gap-0.5 py-1 text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+        <span class="px-3 py-0.5 flex items-center justify-center">
+          <span class="material-symbols-rounded text-[20px]">chat_bubble</span>
+        </span>
+        <span class="font-label text-[11px]">Ask</span>
+      </a>
+      <a href="../mobile-decision-detail/DecisionDetailMobile.html" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1 text-light-primary dark:text-dark-primary">
+        <span class="px-3 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center">
+          <span class="material-symbols-rounded filled text-[20px]">fact_check</span>
+        </span>
+        <span class="font-label text-[11px] font-medium">Decisions</span>
+      </a>
+      <a href="../knowledge-graph/KnowledgeGraph.html" class="flex flex-col items-center justify-center gap-0.5 py-1 text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+        <span class="px-3 py-0.5 flex items-center justify-center">
+          <span class="material-symbols-rounded text-[20px]">hub</span>
+        </span>
+        <span class="font-label text-[11px]">Graph</span>
+      </a>
+      <a href="../agents/Agents.html" class="relative flex flex-col items-center justify-center gap-0.5 py-1 text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+        <span class="px-3 py-0.5 flex items-center justify-center relative">
+          <span class="material-symbols-rounded text-[20px]">notifications</span>
+          <span class="absolute top-0 right-2 w-2 h-2 rounded-full bg-accent-coral" aria-hidden="true"></span>
+        </span>
+        <span class="font-label text-[11px]">Alerts</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    const html = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    themeToggle.addEventListener('click', () => {
+      const isDark = html.classList.toggle('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach((b) => {
+          const active = b.dataset.tab === target;
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.classList.toggle('border-light-primary', active);
+          b.classList.toggle('dark:border-dark-primary', active);
+          b.classList.toggle('text-light-primary', active);
+          b.classList.toggle('dark:text-dark-primary', active);
+          b.classList.toggle('border-transparent', !active);
+          b.classList.toggle('text-light-muted', !active);
+          b.classList.toggle('dark:text-dark-muted', !active);
+        });
+        panels.forEach((p) => {
+          p.classList.toggle('hidden', p.id !== 'panel-' + target);
+        });
+      });
+    });
+  </script>
+
+
+</body></html>

@@ -1,0 +1,531 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OrgMind — Ask</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'deep-teal': '#0E7C86',
+        'accent-coral': '#FF4D6D',
+        'on-accent-coral': '#1E293B',
+        'accent-coral-tint': '#FFECED',
+        'verified': '#16A34A',
+        'verified-tint': '#DCFCE7',
+        'on-verified-tint': '#003914',
+        'needs-review': '#F59E0B',
+        'needs-review-tint': '#FFEEDE',
+        'on-needs-review-tint': '#472A00',
+        'conflict': '#DC2626',
+        'conflict-tint': '#FFEDEA',
+        'on-conflict-tint': '#690005',
+        'source-slack': '#7C3AED',
+        'source-slack-tint': '#F7EDFF',
+        'on-source-slack-tint': '#3F008E',
+        'source-gmail': '#EA4335',
+        'source-gmail-tint': '#FFEDEA',
+        'on-source-gmail-tint': '#690002',
+        'source-docs': '#2563EB',
+        'source-docs-tint': '#EEF0FF',
+        'on-source-docs-tint': '#002A78',
+        'source-meetings': '#EA580C',
+        'source-meetings-tint': '#FFEDE7',
+        'on-source-meetings-tint': '#5A1C00',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#CBF9FF',
+        'light-on-primary-container': '#00363B',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#1E293B',
+        'light-surface-subtle': '#F8FAFC',
+        'light-surface-elevated': '#FFFFFF',
+        'light-muted': '#64748B',
+        'light-border': '#E2E8F0',
+        'light-border-strong': '#CBD5E1',
+        'dark-primary': '#419DA8',
+        'dark-on-primary': '#001F23',
+        'dark-primary-container': '#004F56',
+        'dark-on-primary-container': '#98F0FB',
+        'dark-background': '#0B1120',
+        'dark-on-background': '#F1F5F9',
+        'dark-surface': '#111827',
+        'dark-on-surface': '#F1F5F9',
+        'dark-surface-subtle': '#1E293B',
+        'dark-surface-elevated': '#1E293B',
+        'dark-muted': '#94A3B8',
+        'dark-border': '#1E293B',
+        'dark-border-strong': '#334155',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'md': '8px',
+        'DEFAULT': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        'section': '48px',
+        'sidebar': '248px',
+        'topbar': '64px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.75px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-chip': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 bg-dark-background/50 z-30 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar Navigation (248px) -->
+    <aside id="app-sidebar" class="fixed inset-y-0 left-0 z-40 w-sidebar bg-light-surface dark:bg-dark-surface border-r border-light-border dark:border-dark-border flex flex-col justify-between transform -translate-x-full lg:translate-x-0 lg:static lg:min-h-[1024px] transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="lg:min-h-[1024px]===lg:min-h-screen">
+      <div class="flex flex-col gap-xl p-lg">
+        <!-- Brand Mark -->
+        <div class="flex items-center justify-between px-sm pt-xs">
+          <a href="../dashboard/Dashboard.html" class="inline-flex items-center gap-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-deep-teal text-light-on-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">hub</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind</span>
+          </a>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden p-xs rounded-md text-light-muted dark:text-dark-muted hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-xs">
+          <a href="../dashboard/Dashboard.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">space_dashboard</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="#" aria-current="page" class="flex items-center gap-md px-md py-sm rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">auto_awesome</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="flex items-center gap-md">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fact_check</span>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">Decisions</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="inline-flex items-center justify-center min-w-[20px] h-[20px] px-xs rounded-full bg-accent-coral text-on-accent-coral">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">3</span>
+            </span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">account_tree</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Knowledge Graph</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Impact Analysis</span>
+          </a>
+          <a href="../sources/Sources.html" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">cable</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Sources</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">smart_toy</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Agents</span>
+          </a>
+          <a href="#" class="flex items-center gap-md px-md py-sm rounded-md text-light-muted dark:text-dark-muted hover:bg-light-surface-subtle dark:hover:bg-dark-surface-subtle hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Workspace Pill -->
+      <div class="p-lg border-t border-light-border dark:border-dark-border">
+        <div class="flex items-center justify-between px-sm py-xs rounded-md bg-light-surface-subtle dark:bg-dark-surface-subtle">
+          <div class="flex flex-col">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">Acme Engineering</span>
+            <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">20,604 items</span>
+          </div>
+          <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Sync active" class="inline-block w-2.5 h-2.5 rounded-full bg-verified"></span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Viewport -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Bar (64px) -->
+      <header class="h-topbar bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border px-lg md:px-2xl flex items-center justify-between gap-md sticky top-0 z-20">
+        <div class="flex items-center gap-md flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden p-sm rounded-md border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+          </button>
+
+          <!-- COMPONENT: searchbar-standard -->
+          <form data-component-id="searchbar-standard" data-component-type="searchbar" data-component-variant="standard" role="search" class="relative flex items-center w-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong rounded px-md py-xs focus-within:border-light-primary dark:focus-within:border-dark-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px] text-light-muted dark:text-dark-muted mr-sm" aria-hidden="true">search</span>
+            <input type="search" aria-label="Search organizational memory" placeholder="Search decisions, sources, or ask OrgMind..." class="w-full bg-transparent border-0 p-0 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+            <kbd class="hidden sm:inline-flex items-center px-xs py-0.5 rounded-sm bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-muted dark:text-dark-muted ml-sm shrink-0">⌘K</kbd>
+          </form>
+        </div>
+
+        <div class="flex items-center gap-md">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-surface dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong text-light-muted dark:text-dark-muted hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-[18px]" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-sm pl-sm border-l border-light-border dark:border-dark-border">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container flex items-center justify-center font-label text-label-sm">
+              ER
+            </div>
+            <span data-design-text-token="label-lg" class="hidden md:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Elena Rostova</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Ask Workspace + Sources Panel -->
+      <main class="flex-1 p-lg md:p-2xl max-w-7xl w-full mx-auto grid grid-cols-1 xl:grid-cols-3 gap-xl items-start">
+
+        <!-- Center Conversation & Bottom Input (2/3 on desktop) -->
+        <section aria-label="Conversation" class="xl:col-span-2 flex flex-col justify-between gap-xl min-h-[calc(1024px-140px)]" data-stitch-vh="min-h-[calc(1024px-140px)]===min-h-[calc(100vh-140px)]">
+          <div id="conversation-thread" class="flex flex-col gap-xl">
+
+            <!-- Page Title Strip -->
+            <div class="flex items-center justify-between">
+              <div>
+                <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface">Ask OrgMind</h1>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-background/80 dark:text-dark-muted">Plain-English answers grounded in your team&#39;s verified decision history.</p>
+              </div>
+              <button type="button" class="px-md py-xs rounded bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-subtle">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">New thread</span>
+              </button>
+            </div>
+
+            <!-- User Question Bubble -->
+            <div class="flex justify-end">
+              <div class="max-w-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded px-xl py-md shadow-sm">
+                <p data-design-text-token="body-md" class="font-body text-body-md">
+                  Why did we choose Vendor X over Vendor Y?
+                </p>
+              </div>
+            </div>
+
+            <!-- AI Answer Card -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col gap-xl">
+
+              <!-- Answer Header & Confidence Badge -->
+              <header class="flex flex-wrap items-center justify-between gap-md pb-md border-b border-light-border dark:border-dark-border">
+                <div class="flex items-center gap-sm">
+                  <span class="inline-flex items-center justify-center w-8 h-8 rounded-md bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container">
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+                  </span>
+                  <div>
+                    <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">OrgMind synthesis</h2>
+                    <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-muted dark:text-dark-muted">Based on 3 verified sources · Updated 16 Mar</span>
+                  </div>
+                </div>
+
+                <!-- Confidence Badge -->
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-verified-tint text-on-verified-tint">
+                  <span class="material-symbols-outlined text-[15px] text-verified" aria-hidden="true">check_circle</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">High confidence · 95%</span>
+                </span>
+              </header>
+
+              <!-- Short Answer Paragraph with Inline Citation Chips [1][2][3] -->
+              <div class="flex flex-col gap-md">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface leading-relaxed text-pretty">
+                  Engineering and Finance selected <strong>Vendor X</strong> over Vendor Y because Vendor X provides native usage-based metering webhooks and SOC 2 Type II isolation out of the box
+                  <button type="button" onclick="highlightSource(1)" class="inline-flex items-center px-xs py-0.5 mx-0.5 rounded-sm bg-source-slack-tint text-on-source-slack-tint font-mono text-mono-chip hover:underline">[1]</button>,
+                  cutting an estimated 6 weeks of custom billing glue code
+                  <button type="button" onclick="highlightSource(2)" class="inline-flex items-center px-xs py-0.5 mx-0.5 rounded-sm bg-source-docs-tint text-on-source-docs-tint font-mono text-mono-chip hover:underline">[2]</button>.
+                  Although Vendor Y quoted 12% lower base fees, its enterprise tier lacked EU data residency guarantees required by Legal
+                  <button type="button" onclick="highlightSource(3)" class="inline-flex items-center px-xs py-0.5 mx-0.5 rounded-sm bg-source-gmail-tint text-on-source-gmail-tint font-mono text-mono-chip hover:underline">[3]</button>.
+                </p>
+              </div>
+
+              <!-- Reasoning Chain (4 steps with arrows) -->
+              <div class="flex flex-col gap-md">
+                <div class="flex items-center justify-between">
+                  <h3 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                    Reasoning chain
+                  </h3>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">4-step trace</span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-sm items-stretch">
+                  <!-- Step 1: Requirement -->
+                  <div class="relative p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-xs">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-deep-teal dark:text-dark-primary">1. Requirement</span>
+                      <span class="material-symbols-outlined text-[16px] text-light-muted hidden md:inline" aria-hidden="true">arrow_forward</span>
+                    </div>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                      Real-time metered billing &amp; EU residency before Q3 launch.
+                    </p>
+                  </div>
+
+                  <!-- Step 2: Options considered -->
+                  <div class="relative p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-xs">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-deep-teal dark:text-dark-primary">2. Options</span>
+                      <span class="material-symbols-outlined text-[16px] text-light-muted hidden md:inline" aria-hidden="true">arrow_forward</span>
+                    </div>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                      Evaluated Vendor X, Vendor Y, and an in-house Stripe wrapper.
+                    </p>
+                  </div>
+
+                  <!-- Step 3: Trade-offs -->
+                  <div class="relative p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-xs">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-deep-teal dark:text-dark-primary">3. Trade-offs</span>
+                      <span class="material-symbols-outlined text-[16px] text-light-muted hidden md:inline" aria-hidden="true">arrow_forward</span>
+                    </div>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                      Accepted +12% base fee on Vendor X to avoid 6 wks dev &amp; EU risk.
+                    </p>
+                  </div>
+
+                  <!-- Step 4: Final decision -->
+                  <div class="relative p-md rounded bg-light-primary-container/50 dark:bg-dark-primary-container/40 border border-light-primary/30 dark:border-dark-primary/40 flex flex-col gap-xs">
+                    <div class="flex items-center justify-between">
+                      <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-on-primary-container dark:text-dark-on-primary-container">4. Final decision</span>
+                      <span class="material-symbols-outlined text-[16px] text-verified" aria-hidden="true">check_circle</span>
+                    </div>
+                    <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                      Signed 12-month contract with Vendor X on 16 Mar.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Citation Chips Strip -->
+              <div class="flex flex-wrap items-center gap-sm pt-md border-t border-light-border dark:border-dark-border">
+                <button type="button" onclick="highlightSource(1)" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-source-slack-tint text-on-source-slack-tint border border-source-slack/20 hover:border-source-slack/50">
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[1] Slack #vendor-eval · 12 Mar</span>
+                </button>
+                <button type="button" onclick="highlightSource(2)" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-source-docs-tint text-on-source-docs-tint border border-source-docs/20 hover:border-source-docs/50">
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[2] Notion RFC-042 · 14 Mar</span>
+                </button>
+                <button type="button" onclick="highlightSource(3)" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-source-gmail-tint text-on-source-gmail-tint border border-source-gmail/20 hover:border-source-gmail/50">
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[3] Gmail Re: Pricing · 16 Mar</span>
+                </button>
+              </div>
+            </article>
+          </div>
+
+          <!-- Bottom Input Box with Suggested Question Chips -->
+          <div class="flex flex-col gap-md pt-md">
+            <div class="flex flex-wrap items-center gap-sm">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-background/80 dark:text-dark-muted">Suggested:</span>
+              <button type="button" onclick="useSuggestion(this.textContent.trim())" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">What breaks if we change this feature?</span>
+              </button>
+              <button type="button" onclick="useSuggestion(this.textContent.trim())" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong text-light-on-surface dark:text-dark-on-surface hover:border-light-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm">Who decided the pricing model?</span>
+              </button>
+            </div>
+
+            <form onsubmit="submitQuestion(event)" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border-strong rounded p-sm pl-lg shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex items-center gap-md focus-within:border-light-primary dark:focus-within:border-dark-primary">
+              <input id="ask-input" type="text" aria-label="Ask OrgMind a follow-up question" placeholder="Ask a follow-up question about your organization&#39;s decisions..." class="w-full bg-transparent border-0 p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-muted dark:placeholder:text-dark-muted focus:ring-0">
+              <button type="submit" data-component-id="button-coral" data-component-type="button" data-component-variant="accent" class="inline-flex items-center gap-xs px-lg py-sm rounded bg-accent-coral text-on-accent-coral hover:opacity-90 transition-opacity duration-state-change shrink-0">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">Ask</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">send</span>
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Right Panel: Sources -->
+        <aside aria-label="Cited sources" class="bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border rounded p-xl shadow-[0_1px_3px_rgba(15,23,42,0.05),0_4px_12px_rgba(15,23,42,0.03)] flex flex-col gap-lg xl:sticky xl:top-24">
+          <header class="flex items-center justify-between pb-md border-b border-light-border dark:border-dark-border">
+            <div class="flex items-center gap-sm">
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                Sources
+              </h2>
+              <span class="inline-flex items-center justify-center px-sm py-0.5 rounded-full bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong font-mono text-mono-chip text-light-on-surface dark:text-dark-on-surface">3</span>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Verified</span>
+          </header>
+
+          <div class="flex flex-col gap-md">
+            <!-- Source 1: Slack -->
+            <article id="source-card-1" class="source-card p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-sm">
+                <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-sm bg-source-slack-tint text-on-source-slack-tint">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">tag</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[1] Slack #vendor-eval</span>
+                </span>
+                <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">12 Mar</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                &#34;Vendor X already supports idempotent usage webhooks and passes our SOC 2 checklist without extra middleware.&#34;
+              </p>
+              <div class="flex items-center justify-between pt-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Marcus Vance</span>
+                <a href="#" class="inline-flex items-center gap-xs font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+                  <span>Open original</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Source 2: Docs -->
+            <article id="source-card-2" class="source-card p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-sm">
+                <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-sm bg-source-docs-tint text-on-source-docs-tint">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">description</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[2] Notion RFC-042</span>
+                </span>
+                <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">14 Mar</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                &#34;Engineering estimate: building custom metering on Vendor Y requires ~6 engineering weeks plus ongoing reconciliation jobs.&#34;
+              </p>
+              <div class="flex items-center justify-between pt-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Priya Nair</span>
+                <a href="#" class="inline-flex items-center gap-xs font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+                  <span>Open original</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>
+                </a>
+              </div>
+            </article>
+
+            <!-- Source 3: Gmail -->
+            <article id="source-card-3" class="source-card p-md rounded bg-light-surface-subtle dark:bg-dark-surface-subtle border border-light-border dark:border-dark-border-strong flex flex-col gap-sm transition-colors duration-state-change">
+              <div class="flex items-center justify-between gap-sm">
+                <span class="inline-flex items-center gap-xs px-sm py-0.5 rounded-sm bg-source-gmail-tint text-on-source-gmail-tint">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">mail</span>
+                  <span data-design-text-token="mono-chip" class="font-mono text-mono-chip">[3] Gmail Re: Pricing</span>
+                </span>
+                <span data-design-text-token="mono-chip" class="font-mono text-mono-chip text-light-muted dark:text-dark-muted">16 Mar</span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                &#34;Legal cannot sign off on Vendor Y until Q4 due to missing Frankfurt data residency guarantees. Approved Vendor X.&#34;
+              </p>
+              <div class="flex items-center justify-between pt-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-muted dark:text-dark-muted">Elena Rostova</span>
+                <a href="#" class="inline-flex items-center gap-xs font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline">
+                  <span>Open original</span>
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>
+                </a>
+              </div>
+            </article>
+          </div>
+        </aside>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const themeToggle = document.getElementById('theme-toggle');
+      const themeIcon = document.getElementById('theme-icon');
+      const root = document.documentElement;
+
+      themeToggle.addEventListener('click', function () {
+        const isDark = root.classList.toggle('dark');
+        themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const sidebar = document.getElementById('app-sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      const openBtn = document.getElementById('open-sidebar');
+      const closeBtn = document.getElementById('close-sidebar');
+
+      function setSidebar(open) {
+        sidebar.classList.toggle('-translate-x-full', !open);
+        backdrop.classList.toggle('hidden', !open);
+      }
+
+      openBtn.addEventListener('click', function () { setSidebar(true); });
+      closeBtn.addEventListener('click', function () { setSidebar(false); });
+      backdrop.addEventListener('click', function () { setSidebar(false); });
+
+      window.highlightSource = function (id) {
+        document.querySelectorAll('.source-card').forEach(function (card) {
+          card.classList.remove('ring-2', 'ring-light-primary', 'dark:ring-dark-primary');
+        });
+        const target = document.getElementById('source-card-' + id);
+        if (target) {
+          target.classList.add('ring-2', 'ring-light-primary', 'dark:ring-dark-primary');
+          target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      };
+
+      window.useSuggestion = function (text) {
+        const input = document.getElementById('ask-input');
+        input.value = text;
+        input.focus();
+      };
+
+      window.submitQuestion = function (e) {
+        e.preventDefault();
+        const input = document.getElementById('ask-input');
+        const q = input.value.trim();
+        if (!q) return;
+        const thread = document.getElementById('conversation-thread');
+        const bubble = document.createElement('div');
+        bubble.className = 'flex justify-end';
+        bubble.innerHTML = '<div class="max-w-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded px-xl py-md shadow-sm"><p data-design-text-token="body-md" class="font-body text-body-md"></p></div>';
+        bubble.querySelector('p').textContent = q;
+        thread.appendChild(bubble);
+        input.value = '';
+      };
+    })();
+  </script>
+
+
+</body></html>

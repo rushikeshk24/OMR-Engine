@@ -1,0 +1,1 @@
+"""OrgMind backend application package."""

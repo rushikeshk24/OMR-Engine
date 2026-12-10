@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# Env & Secrets
+.env
+*.local
+*.pem
+*.key
+
+# Local DB / Volumes
+*.db
+*.sqlite3
+chroma_data/
+neo4j_data/
+postgres_data/

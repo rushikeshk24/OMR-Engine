@@ -1,0 +1,50 @@
+[project]
+name = "orgmind-backend"
+version = "0.1.0"
+description = "OrgMind Organizational Memory & Reasoning Engine Backend"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "fastapi>=0.115.6",
+  "uvicorn[standard]>=0.34.0",
+  "pydantic>=2.10.6",
+  "pydantic-settings>=2.7.1",
+  "sqlalchemy>=2.0.38",
+  "alembic>=1.14.1",
+  "psycopg[binary]>=3.2.4",
+  "redis>=5.2.1",
+  "celery>=5.4.0",
+  "neo4j>=5.28.1",
+  "chromadb>=1.5.0,<2.0.0",
+  "pyjwt>=2.10.1",
+  "bcrypt>=4.0.1",
+  "cryptography>=44.0.1",
+  "python-multipart>=0.0.20",
+  "email-validator>=2.2.0",
+  "httpx>=0.28.1",
+  "structlog>=25.1.0",
+  "langgraph>=0.6.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.4",
+  "pytest-asyncio>=0.25.3",
+  "httpx>=0.28.1",
+  "ruff>=0.9.6",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", ".."]
+testpaths = ["tests"]
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B008", "E501"]
