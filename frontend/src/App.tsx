@@ -39,12 +39,8 @@ export function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
-            path="/onboarding"
-            element={
-              <ProtectedRoute>
-                <OnboardingPage />
-              </ProtectedRoute>
-            }
+           path="/onboarding"
+           element={<OnboardingPage />}
           />
           <Route
             path="/dashboard"
