@@ -29,20 +29,34 @@ export function DecisionExplorerPage() {
   const [tag, setTag] = useState('all');
   const [drawerDecision, setDrawerDecision] = useState<Decision | null>(null);
 
-  const { data: decisions = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['decisions', { q, dateRange, status, source, tag }],
+  const { data: rawDecisions = [], isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['decisions', { q, status, tag }],
     queryFn: () =>
       orgMindApi.getDecisions({
         q: q.trim() || undefined,
-        date_range: dateRange,
         status,
-        source,
         tag,
       }),
     retry: false,
   });
 
-  const allTags = Array.from(new Set(decisions.flatMap((d) => d.tags ?? [])));
+  const decisions = rawDecisions.filter((d) => {
+    if (source !== 'all') {
+      const hasSource = (d.evidence ?? []).some((e) => e.source?.toLowerCase() === source);
+      if (!hasSource) return false;
+    }
+    if (dateRange !== 'all' && d.decided_at) {
+      const days = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : 90;
+      const parsed = Date.parse(d.decided_at);
+      if (!Number.isNaN(parsed)) {
+        const cutoff = Date.now() - days * 86_400_000;
+        if (parsed < cutoff) return false;
+      }
+    }
+    return true;
+  });
+
+  const allTags = Array.from(new Set(rawDecisions.flatMap((d) => d.tags ?? [])));
 
   return (
     <div className="space-y-6">

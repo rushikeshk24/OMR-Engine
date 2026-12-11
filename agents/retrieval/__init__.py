@@ -24,6 +24,8 @@ from agents.retrieval.synthesizer import (
     AnthropicAnswerProvider,
     BaseAnswerProvider,
     DeterministicTestAnswerProvider,
+    OllamaAnswerProvider,
+    OllamaStreamingAnswerProvider,
 )
 from agents.retrieval.vector_retriever import WorkspaceVectorRetriever
 
@@ -44,6 +46,8 @@ __all__ = [
     "GraphRetrievalResult",
     "HybridRetrievalResult",
     "HybridRetriever",
+    "OllamaAnswerProvider",
+    "OllamaStreamingAnswerProvider",
     "RetrievalConfig",
     "RetrievalUnavailableError",
     "SynthesizedAnswer",

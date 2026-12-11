@@ -375,6 +375,8 @@ def test_embedding_api_missing_credentials_rbac_isolation_delete_and_celery(
     ws_a_id = client.get("/auth/me", headers=h_a).json()["workspace_id"]
 
     # Missing OPENAI_API_KEY returns 503 clearly
+    monkeypatch.setattr(get_settings(), "embedding_provider", "openai")
+    monkeypatch.setattr(get_settings(), "embedding_dimensions", 1536)
     monkeypatch.setattr(get_settings(), "openai_api_key", "")
     missing_resp = client.post("/embedding/run", headers=h_a)
     assert missing_resp.status_code == 503

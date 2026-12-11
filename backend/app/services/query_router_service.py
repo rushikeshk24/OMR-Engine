@@ -25,9 +25,11 @@ def _ensure_agents_importable() -> None:
 
 _ensure_agents_importable()
 
+from agents.ollama import resolve_ollama_model  # noqa: E402
 from agents.query_router import (  # noqa: E402
     AnthropicQueryRouterProvider,
     BaseQueryRouterProvider,
+    OllamaQueryRouterProvider,
     QueryRouterAgent,
     QueryRouterConfig,
     QueryRouterCredentialsError,
@@ -50,10 +52,18 @@ def build_default_query_router_provider() -> BaseQueryRouterProvider:
             model_name=settings.query_router_model,
             max_retries=settings.query_router_max_retries,
         )
+    if provider_name == "ollama":
+        return OllamaQueryRouterProvider(
+            base_url=settings.ollama_base_url,
+            model_name=resolve_ollama_model(settings.query_router_model, settings.ollama_model),
+            max_retries=settings.query_router_max_retries,
+            timeout_seconds=settings.ollama_timeout_seconds,
+        )
     if provider_name == "rule_based":
         return RuleBasedQueryRouterProvider()
     raise QueryRouterProviderError(
-        f"Unsupported query_router_provider '{settings.query_router_provider}'. Expected 'anthropic' or 'rule_based'."
+        f"Unsupported query_router_provider '{settings.query_router_provider}'. "
+        "Expected 'anthropic', 'ollama', or 'rule_based'."
     )
 
 

@@ -10,6 +10,14 @@ from typing import Any
 import httpx
 
 from agents.extractor.prompts import EXTRACTOR_SYSTEM_PROMPT, build_extraction_user_prompt
+from agents.ollama import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OLLAMA_MODEL,
+    OllamaConfigError,
+    OllamaError,
+    OllamaOutputError,
+    ollama_chat_json,
+)
 
 
 class ExtractorProviderError(RuntimeError):
@@ -150,6 +158,63 @@ class AnthropicClaudeProvider(BaseExtractionProvider):
                 ) from exc
 
         raise ExtractorProviderError(f"Extraction failed: {last_exc}")
+
+
+class OllamaExtractorProvider(BaseExtractionProvider):
+    """Local Ollama HTTP API client for structured DecisionCandidate extraction."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        model_name: str = DEFAULT_OLLAMA_MODEL,
+        max_retries: int = 3,
+        timeout_seconds: float = 90.0,
+    ) -> None:
+        self.base_url = base_url.strip().rstrip("/")
+        self.model_name = model_name.strip() or DEFAULT_OLLAMA_MODEL
+        self.max_retries = max(1, max_retries)
+        self.timeout_seconds = timeout_seconds
+
+    def extract_raw(
+        self,
+        *,
+        cleaned_text: str,
+        source: str,
+        channel_or_subject: str | None = None,
+        author: str | None = None,
+        source_timestamp: str | None = None,
+    ) -> dict[str, Any]:
+        user_prompt = build_extraction_user_prompt(
+            cleaned_text=cleaned_text,
+            source=source,
+            channel_or_subject=channel_or_subject,
+            author=author,
+            source_timestamp=source_timestamp,
+        )
+        try:
+            payload = ollama_chat_json(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=EXTRACTOR_SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                max_retries=self.max_retries,
+                timeout_seconds=self.timeout_seconds,
+                context_label="Ollama decision extractor",
+            )
+        except OllamaConfigError as exc:
+            raise ExtractorCredentialsError(str(exc)) from exc
+        except OllamaOutputError as exc:
+            raise ExtractorOutputError(str(exc)) from exc
+        except OllamaError as exc:
+            raise ExtractorProviderError(str(exc)) from exc
+
+        for list_field in ("rationale", "options_considered", "decided_by", "evidence"):
+            if payload.get(list_field) is None:
+                payload[list_field] = []
+        return payload
 
 
 class DeterministicTestExtractorProvider(BaseExtractionProvider):

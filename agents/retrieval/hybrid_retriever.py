@@ -69,8 +69,20 @@ class HybridRetriever:
 
                 matching_chunks = chunks_by_source.get((ev.source, ev.source_id), [])
                 quote = dec.summary or dec.title
+                ev_c_start, ev_c_end = ev.clean_start, ev.clean_end
+                ev_r_start, ev_r_end = ev.raw_start, ev.raw_end
                 if matching_chunks:
-                    quote = matching_chunks[0].text[:360]
+                    ch0 = matching_chunks[0]
+                    same_span = (
+                        (ev.raw_start is not None and (ev.raw_start, ev.raw_end) == (ch0.raw_start, ch0.raw_end))
+                        or (ev.clean_start is not None and (ev.clean_start, ev.clean_end) == (ch0.clean_start, ch0.clean_end))
+                    )
+                    no_span = ev.raw_start is None and ev.clean_start is None
+                    if same_span or no_span:
+                        quote = ch0.text[:360]
+                        if no_span and len(ch0.text) <= 360:
+                            ev_c_start, ev_c_end = ch0.clean_start, ch0.clean_end
+                            ev_r_start, ev_r_end = ch0.raw_start, ch0.raw_end
 
                 merged.append(
                     EvidenceItemSchema(
@@ -81,10 +93,10 @@ class HybridRetriever:
                         url=ev.url,
                         author=ev.author,
                         timestamp=ev.timestamp or dec.decided_at or None,
-                        clean_start=ev.clean_start,
-                        clean_end=ev.clean_end,
-                        raw_start=ev.raw_start,
-                        raw_end=ev.raw_end,
+                        clean_start=ev_c_start,
+                        clean_end=ev_c_end,
+                        raw_start=ev_r_start,
+                        raw_end=ev_r_end,
                         decision_id=dec.decision_id,
                     )
                 )

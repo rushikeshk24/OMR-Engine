@@ -8,7 +8,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.chroma_client import check_chroma_health
+from app.db.chroma_client import check_chroma_health, resolve_embedding_target
 from app.db.neo4j_client import check_neo4j_health
 from app.models.decision import Decision, DecisionCandidate
 from app.models.governance import AuditLog
@@ -43,6 +43,7 @@ def _ensure_agents_importable() -> None:
 
 _ensure_agents_importable()
 
+from agents.ollama import check_ollama_health, resolve_ollama_model  # noqa: E402
 from agents.orchestrator import (  # noqa: E402
     OrchestratorConfig,
     OrgMindPipelineOrchestrator,
@@ -698,6 +699,55 @@ class OrchestratorService:
             ).all()
         )
 
+        ext_provider_name = settings.extractor_provider.strip().lower()
+        if ext_provider_name == "ollama":
+            ext_ollama_model = resolve_ollama_model(
+                settings.extractor_model, settings.ollama_model
+            )
+            if not settings.ollama_base_url.strip():
+                ext_cfg_status, ext_availability = "missing_credentials", "degraded"
+            else:
+                ollama_ok, _ = check_ollama_health(
+                    base_url=settings.ollama_base_url,
+                    model_name=ext_ollama_model,
+                    timeout_seconds=1.5,
+                )
+                ext_cfg_status = "configured"
+                ext_availability = "available" if ollama_ok else "unavailable"
+        else:
+            has_anthropic = bool(settings.anthropic_api_key.strip())
+            ext_cfg_status = "configured" if has_anthropic else "missing_credentials"
+            ext_availability = "available" if has_anthropic else "degraded"
+
+        emb_provider_name, emb_model_name, _ = resolve_embedding_target(settings)
+        if emb_provider_name == "ollama":
+            if not settings.ollama_base_url.strip():
+                emb_cfg_status = "missing_credentials"
+                emb_availability = "degraded" if chroma_ok else "unavailable"
+            else:
+                ollama_emb_ok, _ = check_ollama_health(
+                    base_url=settings.ollama_base_url,
+                    model_name=emb_model_name,
+                    timeout_seconds=1.5,
+                )
+                emb_cfg_status = "configured"
+                emb_availability = (
+                    "available"
+                    if (chroma_ok and ollama_emb_ok)
+                    else ("degraded" if chroma_ok else "unavailable")
+                )
+        else:
+            has_emb_key = (
+                (emb_provider_name == "openai" and bool(settings.openai_api_key.strip()))
+                or (emb_provider_name == "voyage" and bool(settings.voyage_api_key.strip()))
+            )
+            emb_cfg_status = "configured" if has_emb_key else "missing_credentials"
+            emb_availability = (
+                ("available" if chroma_ok else "unavailable")
+                if has_emb_key
+                else ("degraded" if chroma_ok else "unavailable")
+            )
+
         # Compute stage metrics honestly from recent PipelineRun records
         stage_defs = [
             ("cleaner", "Cleaner & PII Agent", "not_required", "available", clean_count),
@@ -705,8 +755,8 @@ class OrchestratorService:
             (
                 "extractor",
                 "Decision Extractor",
-                "configured" if bool(settings.anthropic_api_key.strip()) else "missing_credentials",
-                "available" if bool(settings.anthropic_api_key.strip()) else "degraded",
+                ext_cfg_status,
+                ext_availability,
                 cand_count,
             ),
             ("linker", "Reasoning Linker", "not_required", "available", dec_count),
@@ -720,18 +770,8 @@ class OrchestratorService:
             (
                 "embedder",
                 "Embedder (ChromaDB)",
-                "configured"
-                if (
-                    (settings.embedding_provider == "openai" and bool(settings.openai_api_key.strip()))
-                    or (settings.embedding_provider == "voyage" and bool(settings.voyage_api_key.strip()))
-                )
-                else "missing_credentials",
-                ("available" if chroma_ok else "unavailable")
-                if (
-                    (settings.embedding_provider == "openai" and bool(settings.openai_api_key.strip()))
-                    or (settings.embedding_provider == "voyage" and bool(settings.voyage_api_key.strip()))
-                )
-                else ("degraded" if chroma_ok else "unavailable"),
+                emb_cfg_status,
+                emb_availability,
                 clean_count,
             ),
             (

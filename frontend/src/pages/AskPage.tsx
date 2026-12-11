@@ -1,10 +1,13 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  AlertTriangle,
+  CheckCircle2,
   ExternalLink,
-  Flag,
   Plus,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Square,
   X,
@@ -17,17 +20,15 @@ import { getSourceMeta } from '@/components/shared/SourceChip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import type { CitationEvent, ReasoningStep } from '@/types/orgmind';
+import type {
+  AskStageEventData,
+  AskVerificationEventData,
+  CitationEvent,
+  ReasoningStep,
+} from '@/types/orgmind';
 
 const SUGGESTED_QUESTIONS = [
   'Why did we choose Vendor X over Vendor Y?',
@@ -45,16 +46,15 @@ export function AskPage() {
   const [answerText, setAnswerText] = useState<string>('');
   const [reasoningSteps, setReasoningSteps] = useState<ReasoningStep[]>([]);
   const [citations, setCitations] = useState<CitationEvent[]>([]);
+  const [stages, setStages] = useState<Record<string, AskStageEventData>>({});
+  const [verification, setVerification] = useState<AskVerificationEventData | null>(null);
+  const [streamedIncrementally, setStreamedIncrementally] = useState<boolean>(false);
   const [confidence, setConfidence] = useState<{ score: number; label: string } | null>(null);
   const [queryId, setQueryId] = useState<string>('current-answer');
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [highlightedCitation, setHighlightedCitation] = useState<number | null>(null);
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
-
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
-  const [feedbackReason, setFeedbackReason] = useState('');
-  const [feedbackSent, setFeedbackSent] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -70,17 +70,24 @@ export function AskPage() {
     setAnswerText('');
     setReasoningSteps([]);
     setCitations([]);
+    setStages({});
+    setVerification(null);
+    setStreamedIncrementally(false);
     setConfidence(null);
     setError(null);
     setHighlightedCitation(null);
-    setFeedbackSent(false);
     setStreaming(true);
 
     try {
       await orgMindApi.streamAsk(
         q,
         (evt) => {
-          if (evt.type === 'token') {
+          if (evt.type === 'stage') {
+            setStages((prev) => ({ ...prev, [evt.data.stage]: evt.data }));
+            if (evt.data.streamed_incrementally !== undefined) {
+              setStreamedIncrementally(evt.data.streamed_incrementally);
+            }
+          } else if (evt.type === 'token') {
             setAnswerText((prev) => prev + evt.data);
           } else if (evt.type === 'chain') {
             setReasoningSteps(evt.data);
@@ -91,10 +98,26 @@ export function AskPage() {
                 ? prev.map((c) => (c.index === evt.data.index ? evt.data : c))
                 : [...prev, evt.data].sort((a, b) => a.index - b.index);
             });
+          } else if (evt.type === 'verification') {
+            setVerification(evt.data);
+            if (evt.data.verified_answer) {
+              setAnswerText(evt.data.verified_answer);
+            }
+          } else if (evt.type === 'answer') {
+            if (evt.data.verified_answer) {
+              setAnswerText(evt.data.verified_answer);
+            }
+            if (evt.data.streamed_incrementally !== undefined) {
+              setStreamedIncrementally(evt.data.streamed_incrementally);
+            }
+            setQueryId(evt.data.query_id);
           } else if (evt.type === 'confidence') {
             setConfidence(evt.data);
           } else if (evt.type === 'done') {
             if (evt.data?.query_id) setQueryId(evt.data.query_id);
+            if (evt.data?.streamed_incrementally !== undefined) {
+              setStreamedIncrementally(evt.data.streamed_incrementally);
+            }
           } else if (evt.type === 'error') {
             setError(evt.data.message);
           }
@@ -106,7 +129,7 @@ export function AskPage() {
         setError(
           err instanceof Error
             ? err.message
-            : 'Unable to stream response from POST /ask.',
+            : 'Unable to stream response from POST /ask/stream.',
         );
       }
     } finally {
@@ -159,22 +182,20 @@ export function AskPage() {
     });
   };
 
-  const handleSubmitFeedback = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!feedbackReason.trim()) return;
-    try {
-      await orgMindApi.submitFeedback({
-        target_type: 'answer',
-        target_id: queryId,
-        reason: feedbackReason.trim(),
-      });
-      setFeedbackSent(true);
-      setFeedbackReason('');
-      setFeedbackOpen(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit feedback.');
-    }
-  };
+  const unverifiedList = [
+    ...(verification?.unsupported_claims ?? []),
+    ...(verification?.invalid_reference_claims ?? []),
+    ...(verification?.unverifiable_claims ?? []),
+  ];
+
+  const verificationBadgeVariant =
+    verification?.verification_status === 'verified'
+      ? 'verified'
+      : verification?.verification_status === 'partially_verified'
+        ? 'needsReview'
+        : verification
+          ? 'conflict'
+          : 'secondary';
 
   const renderSourcesContent = () => {
     if (citations.length === 0) {
@@ -277,6 +298,8 @@ export function AskPage() {
               setAnswerText('');
               setReasoningSteps([]);
               setCitations([]);
+              setStages({});
+              setVerification(null);
               setConfidence(null);
               setError(null);
               setQuestionInput('');
@@ -309,16 +332,7 @@ export function AskPage() {
             </div>
           )}
 
-          {feedbackSent && (
-            <div
-              role="status"
-              className="rounded-card border border-verified/30 bg-verified-tint px-4 py-2.5 text-xs text-on-verified-tint"
-            >
-              Feedback submitted via POST /feedback. Thank you for helping improve citation accuracy.
-            </div>
-          )}
-
-          {(streaming || answerText || reasoningSteps.length > 0) && (
+          {(streaming || answerText || reasoningSteps.length > 0 || Object.keys(stages).length > 0) && (
             <Card className="p-6 space-y-6">
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4 dark:border-slate-700">
                 <div className="flex items-center gap-2.5">
@@ -329,32 +343,60 @@ export function AskPage() {
                     <h2 className="text-base font-semibold text-foreground">OrgMind synthesis</h2>
                     <p className="text-xs text-muted-foreground">
                       {streaming
-                        ? 'Streaming verified claims via SSE...'
-                        : `Based on ${citations.length} verified source${citations.length === 1 ? '' : 's'}`}
+                        ? 'Running GraphRAG & Citation Verifier via SSE...'
+                        : `${streamedIncrementally ? 'Token-streamed' : 'Stage-streamed verified answer'} · ${citations.length} verified source${citations.length === 1 ? '' : 's'}${queryId !== 'current-answer' ? ` · ${queryId.slice(0, 8)}` : ''}`}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {verification && (
+                    <Badge variant={verificationBadgeVariant} className="gap-1">
+                      {verification.verification_status === 'verified' ? (
+                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span className="capitalize">
+                        {verification.verification_status.replace(/_/g, ' ')}
+                      </span>
+                    </Badge>
+                  )}
                   {confidence && (
                     <ConfidenceBadge
                       confidence={confidence.score}
                       statusLabel={`${confidence.label} confidence`}
                     />
                   )}
-                  {!streaming && answerText && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setFeedbackOpen(true)}
-                    >
-                      <Flag className="h-3.5 w-3.5 text-conflict" aria-hidden="true" />
-                      <span>Mark as incorrect</span>
-                    </Button>
-                  )}
                 </div>
               </header>
+
+              {/* Pipeline stage progression bar */}
+              {Object.keys(stages).length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  {(['routing', 'retrieval', 'synthesizing', 'verifying'] as const).map((st) => {
+                    const sData = stages[st];
+                    const done = sData?.status === 'completed';
+                    const active = sData?.status === 'started';
+                    return (
+                      <span
+                        key={st}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 capitalize',
+                          done
+                            ? 'border-verified/30 bg-verified-tint text-on-verified-tint'
+                            : active
+                              ? 'border-deep-teal/40 bg-deep-teal/10 text-deep-teal'
+                              : 'border-border text-muted-foreground',
+                        )}
+                      >
+                        {done && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
+                        <span>{st}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
               {streaming && !answerText ? (
                 <div className="space-y-2.5">
@@ -369,6 +411,59 @@ export function AskPage() {
               )}
 
               <ReasoningChain steps={reasoningSteps} />
+
+              {/* Citation Verification Breakdown & Unsupported Claims */}
+              {verification && (
+                <div className="space-y-3 border-t border-border pt-4 dark:border-slate-700">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Citation verification summary
+                    </h3>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {verification.verification_summary.verified_count} verified ·{' '}
+                      {verification.verification_summary.partially_supported_count} partial ·{' '}
+                      {verification.verification_summary.unsupported_count} unsupported
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {verification.verification_explanation}
+                  </p>
+
+                  {verification.partially_supported_claims.length > 0 && (
+                    <div className="rounded-md border border-needs-review/30 bg-needs-review-tint/60 p-3 space-y-1.5 text-xs">
+                      <p className="font-semibold text-on-needs-review-tint">
+                        Partially supported claims (qualified)
+                      </p>
+                      {verification.partially_supported_claims.map((c, idx) => (
+                        <p key={idx} className="text-foreground">
+                          • <span className="font-medium">{c.claim}</span> — {c.explanation}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+
+                  {unverifiedList.length > 0 && (
+                    <div
+                      role="region"
+                      aria-label="Unsupported or unverified claims"
+                      className="rounded-md border border-conflict/30 bg-conflict-tint/70 p-3 space-y-1.5 text-xs"
+                    >
+                      <p className="inline-flex items-center gap-1.5 font-semibold text-on-conflict-tint">
+                        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          Unsupported / unverified claims omitted ({unverifiedList.length})
+                        </span>
+                      </p>
+                      {unverifiedList.map((c, idx) => (
+                        <p key={idx} className="text-foreground">
+                          • <span className="font-medium">{c.claim}</span> ({c.status}):{' '}
+                          {c.explanation}
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {citations.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4 dark:border-slate-700">
@@ -479,33 +574,6 @@ export function AskPage() {
         </div>
       )}
 
-      {/* Feedback Dialog */}
-      <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Mark answer as incorrect</DialogTitle>
-            <DialogDescription>
-              Reports are stored via POST /feedback to improve extraction and citation verification.
-            </DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleSubmitFeedback} className="space-y-4">
-            <Input
-              value={feedbackReason}
-              onChange={(e) => setFeedbackReason(e.target.value)}
-              placeholder="Explain what claim or citation is inaccurate..."
-              aria-label="Feedback reason"
-            />
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setFeedbackOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="destructive" disabled={!feedbackReason.trim()}>
-                Submit feedback
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -337,6 +337,7 @@ def test_orchestrator_full_pipeline_mixed_items_retries_and_postgres_checkpoints
     db_session.add(raw_extra)
     db_session.commit()
 
+    monkeypatch.setattr(get_settings(), "embedding_provider", "openai")
     monkeypatch.setattr(get_settings(), "openai_api_key", "")
     monkeypatch.setattr("app.services.embedder_service.get_or_create_org_chunks_collection", lambda: fake_chroma)
     fail_run = OrchestratorService.execute_run(
@@ -375,6 +376,8 @@ def test_pipeline_api_monitoring_rbac_isolation_and_celery(
     ws_a_id = client.get("/auth/me", headers=h_a).json()["workspace_id"]
 
     # Check GET /agents/status distinguishes missing credentials honestly
+    monkeypatch.setattr(get_settings(), "extractor_provider", "anthropic")
+    monkeypatch.setattr(get_settings(), "embedding_provider", "openai")
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "")
     monkeypatch.setattr(get_settings(), "openai_api_key", "")
     st_resp = client.get("/agents/status", headers=h_a)

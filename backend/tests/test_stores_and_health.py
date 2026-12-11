@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import yaml
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
 from app.db.chroma_client import get_or_create_org_chunks_collection
 from app.db.neo4j_client import NEO4J_NODE_LABELS, ensure_neo4j_constraints
 from app.worker import ping
@@ -34,7 +35,10 @@ def test_neo4j_constraints_cover_all_spec_labels() -> None:
     assert mock_session.run.call_count == len(NEO4J_NODE_LABELS)
 
 
-def test_chroma_org_chunks_collection_helper() -> None:
+def test_chroma_org_chunks_collection_helper(monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "chroma_collection", "org_chunks")
+    monkeypatch.setattr(get_settings(), "embedding_provider", "openai")
+    monkeypatch.setattr(get_settings(), "embedding_dimensions", 1536)
     mock_client = MagicMock()
     mock_collection = MagicMock()
     mock_client.get_or_create_collection.return_value = mock_collection

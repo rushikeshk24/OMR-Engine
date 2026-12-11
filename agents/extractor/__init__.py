@@ -8,6 +8,7 @@ from agents.extractor.provider import (
     ExtractorCredentialsError,
     ExtractorOutputError,
     ExtractorProviderError,
+    OllamaExtractorProvider,
 )
 from agents.extractor.schemas import (
     DecisionCandidatePayload,
@@ -30,4 +31,5 @@ __all__ = [
     "ExtractorCredentialsError",
     "ExtractorOutputError",
     "ExtractorProviderError",
+    "OllamaExtractorProvider",
 ]

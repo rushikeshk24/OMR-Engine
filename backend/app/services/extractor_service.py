@@ -36,7 +36,9 @@ from agents.extractor import (  # noqa: E402
     ExtractorCredentialsError,
     ExtractorOutputError,
     ExtractorProviderError,
+    OllamaExtractorProvider,
 )
+from agents.ollama import resolve_ollama_model  # noqa: E402
 
 
 class ExtractionNotFoundError(LookupError):
@@ -54,14 +56,27 @@ def build_default_provider(
 ) -> BaseExtractionProvider:
     settings = get_settings()
     provider_name = settings.extractor_provider.strip().lower()
-    if provider_name != "anthropic":
-        raise ExtractorProviderError(
-            f"Unsupported extractor_provider '{settings.extractor_provider}'. Expected 'anthropic'."
+    retries = max_retries if max_retries is not None else settings.extractor_max_retries
+    if provider_name == "anthropic":
+        return AnthropicClaudeProvider(
+            api_key=settings.anthropic_api_key,
+            model_name=model_name or settings.extractor_model,
+            max_retries=retries,
         )
-    return AnthropicClaudeProvider(
-        api_key=settings.anthropic_api_key,
-        model_name=model_name or settings.extractor_model,
-        max_retries=max_retries if max_retries is not None else settings.extractor_max_retries,
+    if provider_name == "ollama":
+        resolved_model = resolve_ollama_model(
+            model_name or settings.extractor_model,
+            settings.ollama_model,
+        )
+        return OllamaExtractorProvider(
+            base_url=settings.ollama_base_url,
+            model_name=resolved_model,
+            max_retries=retries,
+            timeout_seconds=max(90.0, settings.ollama_timeout_seconds),
+        )
+    raise ExtractorProviderError(
+        f"Unsupported extractor_provider '{settings.extractor_provider}'. "
+        "Expected 'anthropic' or 'ollama'."
     )
 
 

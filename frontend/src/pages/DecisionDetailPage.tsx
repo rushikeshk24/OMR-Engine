@@ -66,15 +66,20 @@ export function DecisionDetailPage() {
 
   const feedbackMutation = useMutation({
     mutationFn: (reason: string) =>
-      orgMindApi.submitFeedback({
-        target_type: 'decision',
-        target_id: id,
-        reason,
+      orgMindApi.patchDecision(id, {
+        action: 'reject',
+        status: 'disputed',
+        summary: decision ? `${decision.summary}\n[Flagged: ${reason}]` : reason,
       }),
     onSuccess: () => {
-      setStatusBanner('Feedback submitted via POST /feedback.');
+      setStatusBanner('Decision flagged as disputed via PATCH /decisions/{id}.');
       setFeedbackOpen(false);
       setFeedbackReason('');
+      void queryClient.invalidateQueries({ queryKey: ['decision', id] });
+      void queryClient.invalidateQueries({ queryKey: ['decisions'] });
+    },
+    onError: (err) => {
+      setStatusBanner(err instanceof Error ? err.message : 'Unable to flag decision.');
     },
   });
 
@@ -147,10 +152,12 @@ export function DecisionDetailPage() {
               <span>View in Graph</span>
             </Link>
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
-            <Flag className="h-4 w-4 text-conflict" aria-hidden="true" />
-            <span>Mark as incorrect</span>
-          </Button>
+          {canEdit && (
+            <Button variant="outline" size="sm" onClick={() => setFeedbackOpen(true)}>
+              <Flag className="h-4 w-4 text-conflict" aria-hidden="true" />
+              <span>Flag as disputed</span>
+            </Button>
+          )}
           {canEdit && (
             <>
               <Button
@@ -445,8 +452,8 @@ export function DecisionDetailPage() {
       <Dialog open={feedbackOpen} onOpenChange={setFeedbackOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Mark decision as incorrect</DialogTitle>
-            <DialogDescription>Submits feedback to POST /feedback.</DialogDescription>
+            <DialogTitle>Flag decision as disputed</DialogTitle>
+            <DialogDescription>Marks this decision as disputed via PATCH /decisions/{id}.</DialogDescription>
           </DialogHeader>
           <form
             onSubmit={(e) => {
@@ -469,7 +476,7 @@ export function DecisionDetailPage() {
                 variant="destructive"
                 disabled={!feedbackReason.trim() || feedbackMutation.isPending}
               >
-                Submit feedback
+                Flag disputed
               </Button>
             </div>
           </form>

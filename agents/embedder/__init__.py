@@ -8,11 +8,14 @@ from agents.embedder.embedder import (
     EmbedderPersistenceError,
 )
 from agents.embedder.embedding_provider import (
+    DEFAULT_OLLAMA_EMBEDDING_DIMENSIONS,
+    DEFAULT_OLLAMA_EMBEDDING_MODEL,
     BaseEmbeddingProvider,
     DeterministicTestEmbeddingProvider,
     EmbeddingCredentialsError,
     EmbeddingDimensionError,
     EmbeddingProviderError,
+    OllamaEmbeddingProvider,
     OpenAIEmbeddingProvider,
     VoyageEmbeddingProvider,
 )
@@ -27,6 +30,8 @@ __all__ = [
     "BaseEmbeddingProvider",
     "ChromaVectorRepository",
     "CleanItemEmbedInput",
+    "DEFAULT_OLLAMA_EMBEDDING_DIMENSIONS",
+    "DEFAULT_OLLAMA_EMBEDDING_MODEL",
     "DeterministicTestEmbeddingProvider",
     "EmbedRunResult",
     "EmbedderAgent",
@@ -36,6 +41,7 @@ __all__ = [
     "EmbeddingDimensionError",
     "EmbeddingProviderError",
     "EmbeddingStats",
+    "OllamaEmbeddingProvider",
     "OpenAIEmbeddingProvider",
     "TextChunk",
     "VoyageEmbeddingProvider",

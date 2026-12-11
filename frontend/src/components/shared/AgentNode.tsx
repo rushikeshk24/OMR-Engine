@@ -9,21 +9,17 @@ interface AgentNodeProps {
 }
 
 export function AgentNode({ agent, className }: AgentNodeProps) {
-  const dotClass =
-    agent.status === 'healthy'
-      ? 'bg-verified'
-      : agent.status === 'degraded'
-        ? 'bg-needs-review'
-        : agent.status === 'paused'
-          ? 'bg-slate-400'
-          : 'bg-conflict';
+  const norm = agent.status.toLowerCase();
+  const isHealthy = norm === 'healthy' || norm === 'operational';
+  const isWarning = norm === 'degraded' || norm === 'paused' || norm === 'configured' || norm === 'idle';
 
-  const variant =
-    agent.status === 'healthy'
-      ? 'verified'
-      : agent.status === 'degraded' || agent.status === 'paused'
-        ? 'needsReview'
-        : 'conflict';
+  const dotClass = isHealthy
+    ? 'bg-verified'
+    : isWarning
+      ? 'bg-needs-review'
+      : 'bg-conflict';
+
+  const variant = isHealthy ? 'verified' : isWarning ? 'needsReview' : 'conflict';
 
   return (
     <Card className={cn('p-4 flex flex-col gap-2.5', className)}>
@@ -48,12 +44,21 @@ export function AgentNode({ agent, className }: AgentNodeProps) {
         </div>
       </div>
 
+      {(agent.processed_count !== undefined || agent.recent_failures !== undefined) && (
+        <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground border-t border-border pt-2 dark:border-slate-700">
+          <span>Processed: {agent.processed_count ?? 0}</span>
+          <span>Failures: {agent.recent_failures ?? 0}</span>
+        </div>
+      )}
+
       {agent.last_error ? (
         <p className="rounded-sm bg-conflict-tint px-2 py-1 font-mono text-[11px] text-on-conflict-tint dark:bg-conflict/20 dark:text-red-300">
           {agent.last_error}
         </p>
       ) : (
-        <p className="font-mono text-[11px] text-muted-foreground">No errors</p>
+        <p className="font-mono text-[11px] text-muted-foreground">
+          {agent.config_status ? `${agent.config_status} · ` : ''}No errors
+        </p>
       )}
     </Card>
   );

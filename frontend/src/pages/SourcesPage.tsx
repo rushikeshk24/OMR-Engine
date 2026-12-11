@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
+  DatabaseZap,
   FileText,
   Hash,
   Mail,
+  Play,
   RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
@@ -25,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/store/authStore';
 import type { SourceConnector, SourceType } from '@/types/orgmind';
@@ -43,7 +46,8 @@ export function SourcesPage() {
   const [rulesModalSource, setRulesModalSource] = useState<SourceConnector | null>(null);
   const [selectedChannels, setSelectedChannels] = useState<string[]>([]);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
-  const [transcriptName, setTranscriptName] = useState('');
+  const [transcriptFile, setTranscriptFile] = useState<File | null>(null);
+  const [transcriptTitle, setTranscriptTitle] = useState('');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
   const { data: sources, isLoading, isError, error, refetch } = useQuery({
@@ -70,12 +74,55 @@ export function SourcesPage() {
 
   const syncMutation = useMutation({
     mutationFn: (id: string) => orgMindApi.syncSource(id),
-    onSuccess: (_res, id) => {
-      setActionMessage(`Sync triggered for source ${id}.`);
+    onSuccess: (res, id) => {
+      setActionMessage(`Sync ${res.status || 'queued'} for source ${id}.`);
       void queryClient.invalidateQueries({ queryKey: ['sources'] });
     },
     onError: (err) => {
       setActionMessage(err instanceof Error ? err.message : 'Sync request failed.');
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: ({ file, title }: { file: File; title?: string }) =>
+      orgMindApi.uploadTranscript(file, title),
+    onSuccess: (res) => {
+      setActionMessage(
+        `Uploaded ${res.file_name}: ${res.ingested_count} ingested, ${res.duplicate_count} duplicates skipped.`,
+      );
+      setTranscriptFile(null);
+      setTranscriptTitle('');
+      setTranscriptOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ['sources'] });
+    },
+    onError: (err) => {
+      setActionMessage(err instanceof Error ? err.message : 'Transcript upload failed.');
+    },
+  });
+
+  const syntheticMutation = useMutation({
+    mutationFn: () => orgMindApi.ingestSynthetic(12, 42, false),
+    onSuccess: (res) => {
+      setActionMessage(
+        `Synthetic dataset ingested (${res.items_inserted ?? 0} new raw items inserted).`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['sources'] });
+      void queryClient.invalidateQueries({ queryKey: ['agents-status'] });
+    },
+    onError: (err) => {
+      setActionMessage(err instanceof Error ? err.message : 'Synthetic ingestion failed.');
+    },
+  });
+
+  const pipelineMutation = useMutation({
+    mutationFn: () => orgMindApi.runPipelineAsync(100, false),
+    onSuccess: (res) => {
+      setActionMessage(`Pipeline queued (run_id=${res.run_id}, task_id=${res.task_id}).`);
+      void queryClient.invalidateQueries({ queryKey: ['pipeline-runs'] });
+      void queryClient.invalidateQueries({ queryKey: ['agents-status'] });
+    },
+    onError: (err) => {
+      setActionMessage(err instanceof Error ? err.message : 'Failed to queue pipeline run.');
     },
   });
 
@@ -124,6 +171,23 @@ export function SourcesPage() {
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             <span>Upload transcript (.txt/.vtt)</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canManageSources || syntheticMutation.isPending}
+            onClick={() => syntheticMutation.mutate()}
+          >
+            <DatabaseZap className="h-4 w-4" aria-hidden="true" />
+            <span>{syntheticMutation.isPending ? 'Ingesting...' : 'Load demo items'}</span>
+          </Button>
+          <Button
+            size="sm"
+            disabled={!canManageSources || pipelineMutation.isPending}
+            onClick={() => pipelineMutation.mutate()}
+          >
+            <Play className="h-4 w-4" aria-hidden="true" />
+            <span>{pipelineMutation.isPending ? 'Queuing...' : 'Run pipeline'}</span>
           </Button>
           <Button
             variant="outline"
@@ -243,6 +307,11 @@ export function SourcesPage() {
                       </span>
                     </div>
                   </div>
+                  {src.sync_state?.last_error && (
+                    <p className="rounded-sm bg-conflict-tint px-2.5 py-1.5 font-mono text-[11px] text-on-conflict-tint">
+                      {src.sync_state.last_error}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -335,19 +404,30 @@ export function SourcesPage() {
           <DialogHeader>
             <DialogTitle>Upload meeting transcript (.txt / .vtt)</DialogTitle>
             <DialogDescription>
-              Connects to the meetings connector via POST /sources/meetings/connect.
+              Uploads and normalizes the transcript via POST /sources/meetings/upload.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
+            <div className="space-y-1">
+              <label htmlFor="transcript-title" className="text-xs font-medium text-foreground">
+                Meeting title (optional)
+              </label>
+              <Input
+                id="transcript-title"
+                value={transcriptTitle}
+                onChange={(e) => setTranscriptTitle(e.target.value)}
+                placeholder="e.g. Q3 Billing Vendor Sync"
+              />
+            </div>
             <input
               type="file"
               accept=".txt,.vtt"
               aria-label="Select meeting transcript file"
-              onChange={(e) => setTranscriptName(e.target.files?.[0]?.name ?? '')}
+              onChange={(e) => setTranscriptFile(e.target.files?.[0] ?? null)}
               className="block w-full text-sm text-muted-foreground file:mr-3 file:rounded-md file:border-0 file:bg-deep-teal file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white"
             />
-            {transcriptName && (
-              <p className="font-mono text-xs text-foreground">Selected: {transcriptName}</p>
+            {transcriptFile && (
+              <p className="font-mono text-xs text-foreground">Selected: {transcriptFile.name}</p>
             )}
           </div>
           <div className="flex justify-end gap-2">
@@ -355,13 +435,14 @@ export function SourcesPage() {
               Cancel
             </Button>
             <Button
-              disabled={!transcriptName || connectMutation.isPending}
+              disabled={!transcriptFile || uploadMutation.isPending}
               onClick={() => {
-                connectMutation.mutate('meetings');
-                setTranscriptOpen(false);
+                if (transcriptFile) {
+                  uploadMutation.mutate({ file: transcriptFile, title: transcriptTitle });
+                }
               }}
             >
-              Ingest transcript
+              {uploadMutation.isPending ? 'Uploading...' : 'Ingest transcript'}
             </Button>
           </div>
         </DialogContent>

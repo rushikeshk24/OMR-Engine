@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from agents.cleaner import map_clean_span_to_raw
 from agents.citation_verifier.schemas import (
     ClaimVerificationInput,
     SourceRecordSnapshot,
 )
+from agents.cleaner import map_clean_span_to_raw
 from agents.retrieval.schemas import EvidenceItemSchema
 
 
@@ -150,26 +150,6 @@ def verify_claim_structure_and_quote(
                 resolved_raw_end=r_end,
             )
 
-    if r_start is not None or r_end is not None:
-        if (
-            r_start is None
-            or r_end is None
-            or not (0 <= r_start < r_end <= len(raw))
-            or raw[r_start:r_end] != quote
-        ):
-            return StructuralCheckOutcome(
-                passed=False,
-                failure_status="invalid_reference",
-                explanation="Provided raw_start/raw_end offsets do not match the original RawItem text verbatim.",
-                quote_matched=quote in cleaned or quote in raw,
-                offsets_valid=False,
-                workspace_verified=True,
-                resolved_clean_start=c_start,
-                resolved_clean_end=c_end,
-                resolved_raw_start=r_start,
-                resolved_raw_end=r_end,
-            )
-
     # 2. Locate exact quote cleanly if offsets were not provided or validate offset_map consistency
     found_in_clean = cleaned.find(quote) if cleaned else -1
     found_in_raw = raw.find(quote) if raw else -1
@@ -191,12 +171,37 @@ def verify_claim_structure_and_quote(
     if c_start is None and found_in_clean != -1:
         c_start = found_in_clean
         c_end = found_in_clean + len(quote)
+        # If raw_start/raw_end were provided and offset_map exists, prefer an occurrence matching raw offsets
+        if r_start is not None and r_end is not None and snapshot.offset_map:
+            pos = found_in_clean
+            while pos != -1:
+                cand_end = pos + len(quote)
+                if map_clean_span_to_raw(snapshot.offset_map, pos, cand_end) == (r_start, r_end):
+                    c_start, c_end = pos, cand_end
+                    break
+                pos = cleaned.find(quote, pos + 1)
 
-    # Check CleanItem -> RawItem offset mapping consistency when offset_map exists
+    # 3. Validate CleanItem -> RawItem offset mapping consistency and raw bounds/match
+    mapped: tuple[int, int] | None = None
     if c_start is not None and c_end is not None and snapshot.offset_map:
         mapped = map_clean_span_to_raw(snapshot.offset_map, c_start, c_end)
+
+    if r_start is not None or r_end is not None:
+        if r_start is None or r_end is None or not (0 <= r_start < r_end <= len(raw)):
+            return StructuralCheckOutcome(
+                passed=False,
+                failure_status="invalid_reference",
+                explanation="Provided raw_start/raw_end offsets are out of bounds for RawItem.",
+                quote_matched=True,
+                offsets_valid=False,
+                workspace_verified=True,
+                resolved_clean_start=c_start,
+                resolved_clean_end=c_end,
+                resolved_raw_start=r_start,
+                resolved_raw_end=r_end,
+            )
         if mapped is not None:
-            if r_start is not None and r_end is not None and (r_start, r_end) != mapped:
+            if (r_start, r_end) != mapped:
                 return StructuralCheckOutcome(
                     passed=False,
                     failure_status="invalid_reference",
@@ -209,8 +214,21 @@ def verify_claim_structure_and_quote(
                     resolved_raw_start=r_start,
                     resolved_raw_end=r_end,
                 )
-            if r_start is None:
-                r_start, r_end = mapped
+        elif raw[r_start:r_end] != quote:
+            return StructuralCheckOutcome(
+                passed=False,
+                failure_status="invalid_reference",
+                explanation="Provided raw_start/raw_end offsets do not match the original RawItem text verbatim.",
+                quote_matched=True,
+                offsets_valid=False,
+                workspace_verified=True,
+                resolved_clean_start=c_start,
+                resolved_clean_end=c_end,
+                resolved_raw_start=r_start,
+                resolved_raw_end=r_end,
+            )
+    elif mapped is not None:
+        r_start, r_end = mapped
 
     if r_start is None and found_in_raw != -1:
         r_start = found_in_raw

@@ -3,6 +3,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agents.citation_verifier import DeterministicTestSemanticVerifierProvider
 from agents.embedder import (
     ChromaVectorRepository,
     CleanItemEmbedInput,
@@ -36,6 +37,7 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models.decision import Decision
 from app.models.governance import QueryLog
+from app.models.ingestion import CleanItem, RawItem
 from app.models.workspace import Role, User
 from app.services.rbac import bootstrap_workspace_and_admin
 
@@ -624,6 +626,51 @@ def test_ask_api_end_to_end_acl_rbac_query_log_and_missing_credentials(
         ),
     )
 
+    raw_pub = RawItem(
+        id="raw-ask-public",
+        workspace_id=ws_a_id,
+        source="slack",
+        source_id="slk-ask-1",
+        raw_text="Selected Stripe Billing over Chargebee for native webhooks.",
+        content_hash="raw-h-ask-1",
+        access_scope=[],
+    )
+    raw_priv = RawItem(
+        id="raw-ask-priv",
+        workspace_id=ws_a_id,
+        source="drive",
+        source_id="drv-ask-secret",
+        raw_text="Restricted Executive Pricing Secret on Stripe Billing.",
+        content_hash="raw-h-ask-priv",
+        access_scope=["channel:exec-only"],
+    )
+    cln_pub = CleanItem(
+        id="cln-ask-public",
+        workspace_id=ws_a_id,
+        raw_item_id=raw_pub.id,
+        source="slack",
+        source_id="slk-ask-1",
+        cleaned_text="Selected Stripe Billing over Chargebee for native webhooks.",
+        source_content_hash="raw-h-ask-1",
+        clean_hash="h-ask-1",
+        access_scope=[],
+        offset_map=[],
+    )
+    cln_priv = CleanItem(
+        id="cln-ask-priv",
+        workspace_id=ws_a_id,
+        raw_item_id=raw_priv.id,
+        source="drive",
+        source_id="drv-ask-secret",
+        cleaned_text="Restricted Executive Pricing Secret on Stripe Billing.",
+        source_content_hash="raw-h-ask-priv",
+        clean_hash="h-ask-priv",
+        access_scope=["channel:exec-only"],
+        offset_map=[],
+    )
+    db_session.add_all([raw_pub, raw_priv, cln_pub, cln_priv])
+    db_session.commit()
+
     chroma_mock = _LocalChromaMock()
     emb_prov = DeterministicTestEmbeddingProvider(dimensions=16)
     EmbedderAgent(
@@ -680,6 +727,10 @@ def test_ask_api_end_to_end_acl_rbac_query_log_and_missing_credentials(
         "app.services.ask_service.build_default_answer_provider",
         lambda: DeterministicTestAnswerProvider(),
     )
+    monkeypatch.setattr(
+        "app.services.ask_service.build_default_verifier_provider",
+        lambda: DeterministicTestSemanticVerifierProvider(),
+    )
 
     resp_admin = client.post(
         "/ask",
@@ -690,7 +741,9 @@ def test_ask_api_end_to_end_acl_rbac_query_log_and_missing_credentials(
     body = resp_admin.json()
     assert body["intent"] == "why"
     assert body["spec_intent_code"] == "WHY_DECISION"
-    assert body["citation_verification_status"] == "unverified_pending_verifier"
+    assert body["citation_verification_status"] == "verified", body["claim_verifications"]
+    assert body["verification_status"] == "verified"
+    assert body["verification_summary"]["verified_count"] >= 1
     assert any(s["source_id"] == "slk-ask-1" for s in body["sources"])
     assert any(d["decision_id"] == dec_pg.id for d in body["supporting_decisions"])
 

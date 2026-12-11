@@ -9,6 +9,19 @@ const TEST_USER = {
   workspace_name: 'Acme Engineering',
 };
 
+const TEST_WORKSPACE = {
+  id: 'ws_1',
+  name: 'Acme Engineering',
+  domain: 'acmecorp.com',
+  primary_focus: 'Product & Engineering decisions',
+  data_residency: 'eu-central',
+  exclude_direct_messages: true,
+  auto_redact_pii: true,
+  mirror_source_permissions: true,
+  retention_days: 365,
+  onboarding_completed: true,
+};
+
 const TEST_DECISIONS = [
   {
     id: 'dec_001',
@@ -29,6 +42,8 @@ const TEST_DECISIONS = [
         source: 'slack',
         source_id: 'C123/1710248280',
         span: [0, 95],
+        raw_start: 0,
+        raw_end: 95,
         author: 'Marcus Vance',
         timestamp: '12 Mar',
         channel_or_subject: '#vendor-eval',
@@ -56,6 +71,46 @@ async function mockFastApiSpecEndpoints(page: Page) {
         token_type: 'bearer',
         user: TEST_USER,
       }),
+    });
+  });
+
+  await page.route('**/auth/me', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(TEST_USER),
+    });
+  });
+
+  await page.route('**/workspaces/me', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(TEST_WORKSPACE),
+    });
+  });
+
+  await page.route('**/workspaces/members', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([TEST_USER]),
+    });
+  });
+
+  await page.route('**/roles', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { name: 'Admin', capabilities: ['ask_and_inspect', 'verify_and_edit_decisions', 'manage_sources'] },
+        { name: 'Editor', capabilities: ['ask_and_inspect', 'verify_and_edit_decisions'] },
+        { name: 'Viewer', capabilities: ['ask_and_inspect'] },
+      ]),
     });
   });
 
@@ -130,7 +185,7 @@ async function mockFastApiSpecEndpoints(page: Page) {
     });
   });
 
-  await page.route('**/review-queue', async (route) => {
+  await page.route('**/review-queue*', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -154,10 +209,34 @@ async function mockFastApiSpecEndpoints(page: Page) {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        pipeline_state: 'running',
+        pipeline_state: 'idle',
+        total_items_ingested: 14820,
+        celery_worker_available: true,
+        neo4j_available: true,
+        chromadb_available: true,
         agents: [
-          { id: 'collector', name: 'Collector', status: 'healthy', throughput: '62 msg/s', latency_ms: 48 },
-          { id: 'extractor', name: 'Extractor', status: 'healthy', throughput: '28 msg/s', latency_ms: 340 },
+          {
+            id: 'cleaner',
+            name: 'Cleaner',
+            status: 'operational',
+            config_status: 'configured',
+            availability: 'available',
+            throughput: '62 msg/s',
+            latency_ms: 48,
+            processed_count: 140,
+            recent_failures: 0,
+          },
+          {
+            id: 'extractor',
+            name: 'Extractor',
+            status: 'operational',
+            config_status: 'configured',
+            availability: 'available',
+            throughput: '28 msg/s',
+            latency_ms: 340,
+            processed_count: 42,
+            recent_failures: 0,
+          },
         ],
         logs: [
           {
@@ -172,14 +251,25 @@ async function mockFastApiSpecEndpoints(page: Page) {
     });
   });
 
-  await page.route('**/ask', async (route) => {
+  await page.route('**/pipeline/runs*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([]),
+    });
+  });
+
+  await page.route('**/ask/stream', async (route) => {
     if (route.request().resourceType() === 'document') return route.continue();
     const sseBody = [
+      'event: stage\ndata: {"stage":"routing","status":"completed","intent":"why","spec_intent_code":"WHY"}\n\n',
       'event: chain\ndata: [{"step":1,"label":"Context","summary":"Real-time metered billing & EU residency needed."},{"step":2,"label":"Options","summary":"Evaluated Stripe Billing (Vendor X) vs Vendor Y."},{"step":3,"label":"Trade-offs","summary":"Vendor Y lacked Frankfurt EU data residency."},{"step":4,"label":"Decision","summary":"Adopted Stripe Billing (dec_001)."}]\n\n',
-      'event: citation\ndata: {"index":1,"source":"slack","source_id":"C123/1710248280","author":"Marcus Vance","timestamp":"12 Mar","channel_or_subject":"#vendor-eval","snippet":"Stripe Billing supports idempotent usage webhooks out of the box.","decision_id":"dec_001"}\n\n',
+      'event: citation\ndata: {"index":1,"source":"slack","source_id":"C123/1710248280","author":"Marcus Vance","timestamp":"12 Mar","channel_or_subject":"#vendor-eval","snippet":"Stripe Billing supports idempotent usage webhooks out of the box.","decision_id":"dec_001","verified":true}\n\n',
       'event: token\ndata: "OrgMind verified that Engineering chose Stripe Billing because it supports native idempotent usage webhooks [1]."\n\n',
+      'event: verification\ndata: {"verification_status":"verified","verification_explanation":"All claims matched raw Slack evidence.","verified_answer":"OrgMind verified that Engineering chose Stripe Billing because it supports native idempotent usage webhooks [1].","verification_summary":{"overall_status":"verified","total_claims":1,"verified_count":1,"partially_supported_count":0,"unsupported_count":0,"invalid_reference_count":0,"unverifiable_count":0,"verified_confidence":0.95,"explanation":"All claims verified."},"claim_verifications":[],"unsupported_claims":[],"partially_supported_claims":[]}\n\n',
       'event: confidence\ndata: {"score":0.95,"label":"High"}\n\n',
-      'event: done\ndata: {"query_id":"q_001"}\n\n',
+      'event: done\ndata: {"query_id":"q_001","streamed_incrementally":true}\n\n',
     ].join('');
 
     await route.fulfill({
@@ -189,22 +279,80 @@ async function mockFastApiSpecEndpoints(page: Page) {
     });
   });
 
-  await page.route('**/graph*', async (route) => {
+  await page.route('**/graph/stats', async (route) => {
     if (route.request().resourceType() === 'document') return route.continue();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        center: 'dec_001',
-        depth: 2,
-        nodes: [
-          { id: 'dec_001', label: 'Adopt Stripe Billing', type: 'decision', code: 'DEC-1' },
-          { id: 'person_marcus', label: 'Marcus Vance', type: 'person', code: 'MV' },
-          { id: 'vendor_stripe', label: 'Stripe', type: 'vendor', code: 'VND' },
+        workspace_id: 'ws_1',
+        total_nodes: 3,
+        total_relationships: 2,
+        node_counts_by_label: { Decision: 1, Person: 1, Vendor: 1 },
+        relationship_counts_by_type: { MADE: 1, ABOUT: 1 },
+      }),
+    });
+  });
+
+  await page.route('**/graph/nodes*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 'dec_001', labels: ['Decision'], properties: { title: 'Adopt Stripe Billing', status: 'active' } },
+        { id: 'person_marcus', labels: ['Person'], properties: { name: 'Marcus Vance' } },
+        { id: 'vendor_stripe', labels: ['Vendor'], properties: { name: 'Stripe' } },
+      ]),
+    });
+  });
+
+  await page.route('**/graph/relationships*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          source_id: 'person_marcus',
+          source_labels: ['Person'],
+          relationship_type: 'MADE',
+          target_id: 'dec_001',
+          target_labels: ['Decision'],
+          properties: {},
+        },
+        {
+          source_id: 'dec_001',
+          source_labels: ['Decision'],
+          relationship_type: 'ABOUT',
+          target_id: 'vendor_stripe',
+          target_labels: ['Vendor'],
+          properties: {},
+        },
+      ]),
+    });
+  });
+
+  await page.route('**/graph/decisions/*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        decision: { id: 'dec_001', labels: ['Decision'], properties: { title: 'Adopt Stripe Billing' } },
+        neighbors: [
+          { id: 'person_marcus', labels: ['Person'], properties: { name: 'Marcus Vance' } },
+          { id: 'vendor_stripe', labels: ['Vendor'], properties: { name: 'Stripe' } },
         ],
-        edges: [
-          { id: 'e1', source: 'person_marcus', target: 'dec_001', label: 'MADE' },
-          { id: 'e2', source: 'dec_001', target: 'vendor_stripe', label: 'ABOUT' },
+        relationships: [
+          {
+            source_id: 'person_marcus',
+            source_labels: ['Person'],
+            relationship_type: 'MADE',
+            target_id: 'dec_001',
+            target_labels: ['Decision'],
+            properties: {},
+          },
         ],
       }),
     });
@@ -222,22 +370,87 @@ async function mockFastApiSpecEndpoints(page: Page) {
         risk_score: 84,
         summary: '3 items affected across Billing and Platform teams.',
         affected_decisions: [
-          { id: 'dec_002', name: 'Deprecate webhook v1', category: 'decision', risk: 'High', relation: 'DEPENDS_ON', owner: 'Elena Rostova' },
+          {
+            id: 'dec_002',
+            name: 'Deprecate webhook v1',
+            category: 'decision',
+            impact_type: 'direct',
+            risk: 'High',
+            relation: 'DEPENDS_ON',
+            owner: 'Elena Rostova',
+          },
         ],
         affected_teams: [
-          { id: 'team_billing', name: 'Billing Platform', category: 'team', risk: 'Medium', relation: 'OWNS' },
+          {
+            id: 'team_billing',
+            name: 'Billing Platform',
+            category: 'team',
+            impact_type: 'indirect',
+            risk: 'Medium',
+            relation: 'OWNS',
+          },
         ],
         affected_documents: [],
         affected_integrations: [],
+        risk_factors: [
+          {
+            name: 'Direct dependent decisions',
+            weight: 0.4,
+            raw_value: 2,
+            contribution: 36,
+            description: '2 downstream decisions depend directly on Stripe Billing.',
+          },
+        ],
       }),
     });
   });
 
-  await page.route('**/feedback', async (route) => {
+  await page.route('**/cleaning/clean-items*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ status: 'recorded', id: 'fb_1' }),
+      body: JSON.stringify([
+        {
+          id: 'clean_1',
+          raw_item_id: 'raw_1',
+          workspace_id: 'ws_1',
+          source: 'slack',
+          source_id: 'C123/1710248280',
+          cleaned_text: 'Stripe Billing supports idempotent usage webhooks out of the box.',
+          source_content_hash: 'h1',
+          clean_hash: 'h2',
+          access_scope: ['workspace'],
+          source_metadata: {},
+          offset_map: [{ clean_start: 0, clean_end: 65, raw_start: 0, raw_end: 65, kind: 'text' }],
+          redaction_summary: {},
+          cleaner_version: '1.0.0',
+          status: 'cleaned',
+          created_at: '2026-03-16T14:00:00Z',
+          updated_at: '2026-03-16T14:00:00Z',
+        },
+      ]),
+    });
+  });
+
+  await page.route('**/ingestion/raw-items*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'raw_1',
+          workspace_id: 'ws_1',
+          source: 'slack',
+          source_id: 'C123/1710248280',
+          raw_text: 'Stripe Billing supports idempotent usage webhooks out of the box.',
+          content_hash: 'h1',
+          access_scope: ['workspace'],
+          source_metadata: {},
+          created_at: '2026-03-16T14:00:00Z',
+        },
+      ]),
     });
   });
 }
@@ -269,7 +482,7 @@ test('full 12-screen desktop and mobile verification', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /Connected Sources/i })).toBeVisible();
   await expect(page.getByText('14,820')).toBeVisible();
 
-  // 4. Ask (SSE streaming)
+  // 4. Ask (SSE streaming + Citation Verifier)
   await page.goto('/ask');
   await page.getByLabel('Ask OrgMind a question').fill('Why did we choose Vendor X?');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
@@ -306,7 +519,7 @@ test('full 12-screen desktop and mobile verification', async ({ page }) => {
   // 10. Source Inspector
   await page.goto('/inspector?decision_id=dec_001&source_id=C123%2F1710248280');
   await expect(page.getByRole('heading', { name: /Source Inspector/i })).toBeVisible();
-  await expect(page.getByText(/Span A · Decision/i)).toBeVisible();
+  await expect(page.getByText(/Verify clean → raw offset mapping/i)).toBeVisible();
 
   // 11. Settings & Privacy
   await page.goto('/settings');

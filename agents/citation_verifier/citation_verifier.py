@@ -165,7 +165,23 @@ class CitationVerifierAgent:
         inputs: list[ClaimVerificationInput] = list(explicit_claims or [])
         if not inputs:
             for link in synthesized.claim_links:
-                ref_ev = (catalog_by_source_id.get(link.source_id) or [None])[0]
+                candidates = catalog_by_source_id.get(link.source_id) or []
+                ref_ev = None
+                for cand in candidates:
+                    if (
+                        link.raw_start is not None
+                        and link.raw_end is not None
+                        and cand.raw_start == link.raw_start
+                        and cand.raw_end == link.raw_end
+                    ) or cand.quote.strip() == link.quote.strip():
+                        ref_ev = cand
+                        break
+                if ref_ev is None and candidates:
+                    ref_ev = candidates[0]
+
+                exact_ev_match = (
+                    ref_ev is not None and ref_ev.quote.strip() == link.quote.strip()
+                )
                 inputs.append(
                     ClaimVerificationInput(
                         claim=link.claim,
@@ -173,8 +189,8 @@ class CitationVerifierAgent:
                         source=ref_ev.source if ref_ev else None,
                         source_id=link.source_id,
                         decision_id=link.decision_id,
-                        clean_start=ref_ev.clean_start if ref_ev else None,
-                        clean_end=ref_ev.clean_end if ref_ev else None,
+                        clean_start=ref_ev.clean_start if exact_ev_match else None,
+                        clean_end=ref_ev.clean_end if exact_ev_match else None,
                         raw_start=link.raw_start,
                         raw_end=link.raw_end,
                         workspace_id=workspace_id,
@@ -224,10 +240,17 @@ class CitationVerifierAgent:
 
         # Filter verified_evidence strictly to verified or partially supported references
         allowed_ev_keys = {(r.source_id, r.raw_start, r.raw_end) for r in [*verified, *partial]}
-        allowed_src_ids = {r.source_id for r in [*verified, *partial]}
+        allowed_quotes_by_src: dict[str, list[str]] = {}
+        for r in [*verified, *partial]:
+            allowed_quotes_by_src.setdefault(r.source_id, []).append(r.quote.strip())
+
         verified_evidence: list[EvidenceItemSchema] = []
         for ev in evidence_catalog:
-            if (ev.source_id, ev.raw_start, ev.raw_end) in allowed_ev_keys or ev.source_id in allowed_src_ids:
+            ev_key = (ev.source_id, ev.raw_start, ev.raw_end)
+            src_quotes = allowed_quotes_by_src.get(ev.source_id, [])
+            ev_q = ev.quote.strip()
+            quote_matches = any(q and (q == ev_q or q in ev_q or ev_q in q) for q in src_quotes)
+            if (ev.raw_start is not None and ev_key in allowed_ev_keys) or quote_matches:
                 verified_evidence.append(ev)
 
         total = len(results)

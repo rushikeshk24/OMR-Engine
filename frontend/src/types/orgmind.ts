@@ -13,7 +13,7 @@ export interface User {
   email: string;
   role: UserRole;
   workspace_id: string;
-  workspace_name?: string;
+  workspace_name?: string | null;
   avatar_initials?: string;
 }
 
@@ -29,20 +29,134 @@ export interface LoginResponse {
   user: User;
 }
 
+export interface RoleRecord {
+  id: string;
+  name: UserRole | string;
+  description: string;
+  permissions: string[];
+}
+
+export interface WorkspaceRecord {
+  id: string;
+  name: string;
+  domain?: string | null;
+  primary_focus?: string | null;
+  data_residency: 'eu-central' | 'us-east' | string;
+  retention_days: number;
+  exclude_direct_messages: boolean;
+  auto_redact_pii: boolean;
+  mirror_source_permissions: boolean;
+  created_at: string;
+}
+
+export interface WorkspaceUpdatePayload {
+  name?: string;
+  domain?: string;
+  primary_focus?: string;
+  data_residency?: string;
+  retention_days?: number;
+  exclude_direct_messages?: boolean;
+  auto_redact_pii?: boolean;
+  mirror_source_permissions?: boolean;
+}
+
+export interface MemberCreatePayload {
+  name: string;
+  email: string;
+  password: string;
+  role_name: UserRole;
+}
+
 export type SourceType = 'slack' | 'gmail' | 'drive' | 'docs' | 'meetings' | 'jira';
+
+export interface SyncStateSummary {
+  status: string;
+  sync_mode: string;
+  cursor?: string | null;
+  last_items_synced: number;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+}
 
 export interface SourceConnector {
   id: string;
-  type: SourceType;
+  workspace_id?: string;
+  type: SourceType | string;
   name: string;
-  status: 'connected' | 'disconnected' | 'syncing' | 'error';
-  scope_summary?: string;
+  status: 'connected' | 'disconnected' | 'syncing' | 'error' | string;
+  scope_summary?: string | null;
   last_sync?: string | null;
   items_ingested: number;
   channels_or_labels?: string[];
   excluded_channels_or_labels?: string[];
-  auto_sync_interval?: string;
-  webhook_live?: boolean;
+  has_credentials?: boolean;
+  sync_state?: SyncStateSummary | null;
+}
+
+export interface TranscriptUploadResponse {
+  connection_id: string;
+  file_name: string;
+  ingested_count: number;
+  duplicate_count: number;
+  item_ids: string[];
+}
+
+export interface RawItemRecord {
+  id: string;
+  workspace_id: string;
+  connection_id?: string | null;
+  source: string;
+  source_id: string;
+  author?: string | null;
+  channel_or_subject?: string | null;
+  url?: string | null;
+  raw_text: string;
+  content_hash: string;
+  access_scope: string[];
+  source_metadata: Record<string, unknown>;
+  source_timestamp?: string | null;
+  created_at: string;
+}
+
+export interface OffsetSegment {
+  clean_start: number;
+  clean_end: number;
+  raw_start: number;
+  raw_end: number;
+  kind: string;
+}
+
+export interface CleanItemRecord {
+  id: string;
+  workspace_id: string;
+  raw_item_id: string;
+  connection_id?: string | null;
+  source: string;
+  source_id: string;
+  author?: string | null;
+  channel_or_subject?: string | null;
+  url?: string | null;
+  cleaned_text: string;
+  source_content_hash: string;
+  clean_hash: string;
+  access_scope: string[];
+  source_metadata: Record<string, unknown>;
+  source_timestamp?: string | null;
+  offset_map: OffsetSegment[];
+  redaction_summary: Record<string, number>;
+  cleaner_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SpanResolutionResult {
+  clean_item_id: string;
+  raw_item_id: string;
+  clean_start: number;
+  clean_end: number;
+  raw_start: number;
+  raw_end: number;
 }
 
 export interface EvidenceItem {
@@ -50,11 +164,17 @@ export interface EvidenceItem {
   source: SourceType | string;
   source_id: string;
   span?: [number, number];
-  url?: string;
-  author?: string;
-  timestamp?: string;
-  channel_or_subject?: string;
+  raw_start?: number | null;
+  raw_end?: number | null;
+  clean_start?: number | null;
+  clean_end?: number | null;
+  url?: string | null;
+  author?: string | null;
+  timestamp?: string | null;
+  channel_or_subject?: string | null;
   snippet?: string;
+  quote?: string;
+  claim?: string;
   raw_messages?: Array<{
     id: string;
     author: string;
@@ -68,19 +188,19 @@ export interface EvidenceItem {
 export interface OptionConsidered {
   name: string;
   selected?: boolean;
-  rejected_because?: string;
+  rejected_because?: string | null;
 }
 
 export interface DecisionDependency {
   id: string;
-  title: string;
+  title?: string;
   relation: 'DEPENDS_ON' | 'ABOUT' | 'SUPERSEDES' | string;
   type?: string;
   status?: string;
 }
 
 export interface DecisionHistoryEntry {
-  id: string;
+  id?: string;
   timestamp: string;
   actor: string;
   action: string;
@@ -91,6 +211,7 @@ export type DecisionStatus = 'active' | 'superseded' | 'disputed' | 'needs_revie
 
 export interface Decision {
   id: string;
+  workspace_id?: string;
   title: string;
   summary: string;
   rationale: string[];
@@ -104,12 +225,16 @@ export interface Decision {
   evidence: EvidenceItem[];
   dependencies?: DecisionDependency[];
   history?: DecisionHistoryEntry[];
-  raw_text?: string;
+  cluster_key?: string | null;
+  linker_version?: string | null;
+  candidate_ids?: string[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface DecisionPatchPayload {
   action?: 'approve' | 'edit' | 'reject';
-  status?: DecisionStatus;
+  status?: 'active' | 'superseded' | 'disputed';
   title?: string;
   summary?: string;
   rationale?: string[];
@@ -117,12 +242,13 @@ export interface DecisionPatchPayload {
 
 export interface ReviewQueueItem {
   id: string;
+  workspace_id?: string;
   decision_id: string;
   title: string;
   summary?: string;
-  reason?: string;
+  reason?: string | null;
   source: SourceType | string;
-  source_label?: string;
+  source_label?: string | null;
   confidence: number;
   created_at: string;
   status?: string;
@@ -130,7 +256,7 @@ export interface ReviewQueueItem {
 
 export interface ReasoningStep {
   step: number;
-  label: string; // Context / Requirement -> Options -> Trade-offs -> Decision
+  label: string;
   summary: string;
 }
 
@@ -138,23 +264,153 @@ export interface CitationEvent {
   index: number;
   source: SourceType | string;
   source_id: string;
-  author?: string;
-  timestamp?: string;
-  channel_or_subject?: string;
+  author?: string | null;
+  timestamp?: string | null;
+  channel_or_subject?: string | null;
   snippet: string;
-  url?: string;
-  decision_id?: string;
+  url?: string | null;
+  decision_id?: string | null;
+  raw_start?: number | null;
+  raw_end?: number | null;
+  verified?: boolean;
+}
+
+export interface ClaimVerificationResult {
+  claim: string;
+  source_id: string;
+  source?: string | null;
+  quote: string;
+  decision_id?: string | null;
+  status: 'verified' | 'partially_supported' | 'unsupported' | 'invalid_reference' | 'unverifiable' | string;
+  semantic_label?: string | null;
+  confidence: number;
+  explanation: string;
+  quote_matched: boolean;
+  offsets_valid: boolean;
+  workspace_verified: boolean;
+  clean_start?: number | null;
+  clean_end?: number | null;
+  raw_start?: number | null;
+  raw_end?: number | null;
+}
+
+export interface AskVerificationSummary {
+  overall_status: string;
+  total_claims: number;
+  verified_count: number;
+  partially_supported_count: number;
+  unsupported_count: number;
+  invalid_reference_count: number;
+  unverifiable_count: number;
+  verified_confidence: number;
+  explanation: string;
+}
+
+export interface AskVerificationEventData {
+  verification_status: string;
+  verification_explanation: string;
+  verified_answer: string;
+  verification_summary: AskVerificationSummary;
+  claim_verifications: ClaimVerificationResult[];
+  unsupported_claims: ClaimVerificationResult[];
+  partially_supported_claims: ClaimVerificationResult[];
+  unverifiable_claims?: ClaimVerificationResult[];
+  invalid_reference_claims?: ClaimVerificationResult[];
+}
+
+export interface AskStageEventData {
+  stage: 'routing' | 'retrieval' | 'synthesizing' | 'verifying' | string;
+  status: 'started' | 'completed' | string;
+  intent?: string;
+  spec_intent_code?: string;
+  required_retrieval_sources?: string[];
+  sources_queried?: string[];
+  decisions_included?: number;
+  chunks_included?: number;
+  partial_failures?: string[];
+  streamed_incrementally?: boolean;
+  insufficient_evidence?: boolean;
+  verification_status?: string;
+  verified_claims?: number;
+  unsupported_claims?: number;
+}
+
+export interface AskResponsePayload {
+  workspace_id: string;
+  query_id: string;
+  answer: string;
+  verified_answer: string;
+  intent: string;
+  spec_intent_code: string;
+  confidence: number;
+  key_findings: string[];
+  supporting_decisions: Array<Record<string, unknown>>;
+  evidence: EvidenceItem[];
+  verified_evidence: EvidenceItem[];
+  claim_verifications: ClaimVerificationResult[];
+  unsupported_claims: ClaimVerificationResult[];
+  partially_supported_claims: ClaimVerificationResult[];
+  unverifiable_claims: ClaimVerificationResult[];
+  invalid_reference_claims: ClaimVerificationResult[];
+  sources: Array<Record<string, unknown>>;
+  limitations: string[];
+  insufficient_evidence: boolean;
+  citation_verification_status: string;
+  verification_status: string;
+  verification_explanation: string;
+  verification_summary: AskVerificationSummary;
+  required_retrieval_sources: string[];
+  sources_queried: string[];
+  partial_failures: string[];
+  provider_name: string;
+  model_name: string;
+  verifier_provider_name: string;
+  verifier_model_name: string;
+  latency_ms: number;
+  streamed_incrementally?: boolean;
 }
 
 export type AskStreamEvent =
+  | { type: 'stage'; data: AskStageEventData }
   | { type: 'token'; data: string }
   | { type: 'chain'; data: ReasoningStep[] }
   | { type: 'citation'; data: CitationEvent }
-  | { type: 'confidence'; data: { score: number; label: 'High' | 'Medium' | 'Low' } }
-  | { type: 'done'; data?: { query_id?: string } }
-  | { type: 'error'; data: { message: string } };
+  | { type: 'verification'; data: AskVerificationEventData }
+  | { type: 'confidence'; data: { score: number; label: 'High' | 'Medium' | 'Low' | string } }
+  | { type: 'answer'; data: AskResponsePayload }
+  | { type: 'done'; data?: { query_id?: string; verification_status?: string; streamed_incrementally?: boolean } }
+  | { type: 'error'; data: { status_code?: number; error_type?: string; message: string } };
 
 export type GraphEntityType = 'person' | 'decision' | 'feature' | 'project' | 'document' | 'vendor' | 'team';
+
+export interface BackendGraphNode {
+  id: string;
+  labels: string[];
+  properties: Record<string, unknown>;
+}
+
+export interface BackendGraphRelationship {
+  source_id: string;
+  source_labels: string[];
+  relationship_type: string;
+  target_id: string;
+  target_labels: string[];
+  properties: Record<string, unknown>;
+}
+
+export interface DecisionSubgraphResponse {
+  decision: BackendGraphNode;
+  neighbors: BackendGraphNode[];
+  relationships: BackendGraphRelationship[];
+}
+
+export interface GraphStatsResponse {
+  workspace_id: string;
+  total_nodes: number;
+  total_relationships: number;
+  node_counts_by_label: Record<string, number>;
+  relationship_counts_by_type: Record<string, number>;
+}
 
 export interface GraphNodeData {
   id: string;
@@ -184,36 +440,92 @@ export interface GraphResponse {
 
 export type RiskLevel = 'High' | 'Medium' | 'Low';
 
+export interface ImpactHop {
+  from_id: string;
+  from_label: string;
+  from_name: string;
+  relationship_type: string;
+  to_id: string;
+  to_label: string;
+  to_name: string;
+  direction_from_source: string;
+}
+
+export interface ImpactReference {
+  source: string;
+  source_id: string;
+  url?: string | null;
+  author?: string | null;
+  timestamp?: string | null;
+  claim?: string | null;
+  raw_start?: number | null;
+  raw_end?: number | null;
+}
+
+export interface ImpactRiskFactor {
+  name: string;
+  weight: number;
+  raw_value: number;
+  contribution: number;
+  description: string;
+}
+
 export interface ImpactAffectedItem {
   id: string;
   name: string;
-  category: 'decision' | 'team' | 'document' | 'integration';
+  node_label?: string;
+  category: 'decision' | 'team' | 'document' | 'integration' | string;
+  impact_type?: 'direct' | 'indirect' | string;
+  is_inferred?: boolean;
+  hop_distance?: number;
   risk: RiskLevel;
+  risk_score?: number;
   relation: string;
-  owner?: string;
-  summary?: string;
-  url?: string;
+  owner?: string | null;
+  summary?: string | null;
+  explanation?: string;
+  url?: string | null;
+  relationship_path?: ImpactHop[];
+  supporting_references?: ImpactReference[];
 }
 
 export interface ImpactReport {
+  workspace_id?: string;
   entity_id: string;
   entity_name: string;
+  entity_label?: string;
+  depth?: number;
   risk_level: RiskLevel;
   risk_score: number;
+  normalized_risk_score?: number;
   summary: string;
   affected_decisions: ImpactAffectedItem[];
   affected_teams: ImpactAffectedItem[];
   affected_documents: ImpactAffectedItem[];
   affected_integrations: ImpactAffectedItem[];
+  affected_projects?: ImpactAffectedItem[];
+  affected_features?: ImpactAffectedItem[];
+  risk_factors?: ImpactRiskFactor[];
+  relationship_paths?: ImpactHop[][];
+  supporting_references?: ImpactReference[];
+  direct_impact_count?: number;
+  indirect_impact_count?: number;
+  supported_impact_count?: number;
+  inferred_impact_count?: number;
+  analyzer_version?: string;
 }
 
 export interface AgentStageMetric {
   id: string;
   name: string;
-  status: 'healthy' | 'degraded' | 'paused' | 'error';
+  status: string;
+  config_status?: string;
+  availability?: string;
   throughput: string;
   latency_ms: number;
-  queue_depth?: number;
+  processed_count?: number;
+  recent_failures?: number;
+  last_success_at?: string | null;
   last_error?: string | null;
 }
 
@@ -221,21 +533,36 @@ export interface AgentLogEntry {
   id: string;
   timestamp: string;
   agent: string;
-  level: 'info' | 'warn' | 'error';
+  level: 'info' | 'warn' | 'error' | string;
   message: string;
-  source?: string;
+  source?: string | null;
 }
 
 export interface AgentsStatusResponse {
-  pipeline_state: 'running' | 'paused' | 'degraded';
+  workspace_id?: string;
+  pipeline_state: string;
   total_items_ingested?: number;
+  celery_worker_available?: boolean;
+  neo4j_available?: boolean;
+  chromadb_available?: boolean;
   agents: AgentStageMetric[];
   logs: AgentLogEntry[];
 }
 
-export interface FeedbackPayload {
-  target_type: 'answer' | 'decision' | 'citation';
-  target_id: string;
-  reason: string;
-  comment?: string;
+export interface PipelineRunRecord {
+  id: string;
+  workspace_id: string;
+  trigger_mode: string;
+  current_stage: string;
+  pipeline_status: string;
+  graph_build_status: string;
+  embedding_status: string;
+  completed_stages: string[];
+  raw_item_ids: string[];
+  decision_ids: string[];
+  retry_count: number;
+  errors: Array<Record<string, unknown>>;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
 }

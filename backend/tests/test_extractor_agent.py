@@ -439,6 +439,7 @@ def test_extraction_api_rbac_workspace_isolation_missing_key_and_celery(
     )
 
     # Without ANTHROPIC_API_KEY, /extraction/run must return 503 with setup hint
+    monkeypatch.setattr(get_settings(), "extractor_provider", "anthropic")
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "")
     missing_resp = client.post("/extraction/run", headers=h_a)
     assert missing_resp.status_code == 503

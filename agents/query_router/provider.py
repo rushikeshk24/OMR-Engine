@@ -11,6 +11,14 @@ from typing import Any
 
 import httpx
 
+from agents.ollama import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OLLAMA_MODEL,
+    OllamaConfigError,
+    OllamaError,
+    OllamaOutputError,
+    ollama_chat_json,
+)
 from agents.query_router.prompts import (
     QUERY_ROUTER_SYSTEM_PROMPT,
     build_query_router_user_prompt,
@@ -45,6 +53,30 @@ def _parse_json_object(raw_text: str) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise QueryRouterOutputError("Query router JSON output must be an object")
     return parsed
+
+
+def _get_anthropic_error(resp: httpx.Response) -> str:
+    """Extract a useful diagnostic message from an Anthropic API error response."""
+    try:
+        error_data = resp.json()
+        error = error_data.get("error", {})
+
+        if isinstance(error, dict):
+            error_type = error.get("type", "unknown")
+            error_message = error.get("message", "No error message provided")
+        else:
+            error_type = "unknown"
+            error_message = str(error)
+
+        return (
+            f"Anthropic API error ({resp.status_code}): "
+            f"{error_type} - {error_message}"
+        )
+    except (ValueError, AttributeError):
+        return (
+            f"Anthropic API error ({resp.status_code}): "
+            "Unable to parse error response."
+        )
 
 
 class BaseQueryRouterProvider(ABC):
@@ -105,10 +137,10 @@ class AnthropicQueryRouterProvider(BaseQueryRouterProvider):
                 if resp.status_code in {429, 500, 502, 503, 529} and attempt < self.max_retries:
                     time.sleep(min(2.0, 0.25 * (2 ** (attempt - 1))))
                     continue
-                if resp.status_code == 401:
-                    raise QueryRouterCredentialsError("Anthropic API rejected ANTHROPIC_API_KEY (401)")
+                if resp.status_code in {401, 403}:
+                    raise QueryRouterCredentialsError(_get_anthropic_error(resp))
                 if resp.status_code >= 400:
-                    raise QueryRouterProviderError(f"Anthropic API error ({resp.status_code})")
+                    raise QueryRouterProviderError(_get_anthropic_error(resp))
                 data = resp.json()
                 blocks = data.get("content") or []
                 text_parts = [
@@ -130,6 +162,48 @@ class AnthropicQueryRouterProvider(BaseQueryRouterProvider):
         raise QueryRouterProviderError(
             f"Anthropic query router failed after {self.max_retries} attempts: {last_exc}"
         ) from last_exc
+
+
+class OllamaQueryRouterProvider(BaseQueryRouterProvider):
+    """Local Ollama HTTP API client for Query Intent Routing."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        model_name: str = DEFAULT_OLLAMA_MODEL,
+        max_retries: int = 3,
+        timeout_seconds: float = 60.0,
+    ) -> None:
+        self.base_url = base_url.strip().rstrip("/")
+        self.model_name = model_name.strip() or DEFAULT_OLLAMA_MODEL
+        self.max_retries = max(1, max_retries)
+        self.timeout_seconds = timeout_seconds
+
+    def route_raw(self, *, query: str) -> dict[str, Any]:
+        try:
+            payload = ollama_chat_json(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=QUERY_ROUTER_SYSTEM_PROMPT,
+                user_prompt=build_query_router_user_prompt(query=query),
+                max_retries=self.max_retries,
+                timeout_seconds=self.timeout_seconds,
+                context_label="Ollama query router",
+            )
+        except OllamaConfigError as exc:
+            raise QueryRouterCredentialsError(str(exc)) from exc
+        except OllamaOutputError as exc:
+            raise QueryRouterOutputError(str(exc)) from exc
+        except OllamaError as exc:
+            raise QueryRouterProviderError(str(exc)) from exc
+
+        for list_field in ("entities", "decision_ids", "time_references"):
+            if payload.get(list_field) is None:
+                payload[list_field] = []
+        return payload
 
 
 _UUID_RE = re.compile(

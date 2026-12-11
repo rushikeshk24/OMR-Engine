@@ -1,17 +1,36 @@
+import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import type {
   AgentsStatusResponse,
   AskStreamEvent,
+  BackendGraphNode,
+  BackendGraphRelationship,
+  CleanItemRecord,
   Decision,
   DecisionPatchPayload,
-  FeedbackPayload,
+  DecisionStatus,
+  DecisionSubgraphResponse,
+  GraphEdgeData,
+  GraphEntityType,
+  GraphNodeData,
   GraphResponse,
+  GraphStatsResponse,
   ImpactReport,
   LoginRequest,
   LoginResponse,
+  MemberCreatePayload,
+  PipelineRunRecord,
+  RawItemRecord,
   ReviewQueueItem,
+  RoleRecord,
   SourceConnector,
   SourceType,
+  SpanResolutionResult,
+  TranscriptUploadResponse,
+  User,
+  UserRole,
+  WorkspaceRecord,
+  WorkspaceUpdatePayload,
 } from '@/types/orgmind';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
@@ -28,132 +47,307 @@ export class ApiError extends Error {
   }
 }
 
-async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+export const apiClient = axios.create({
+  baseURL: API_BASE,
+  timeout: 30_000,
+});
+
+apiClient.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
-  const headers = new Headers(init.headers);
-  if (!headers.has('Content-Type') && init.body) {
-    headers.set('Content-Type', 'application/json');
-  }
   if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+    config.headers = config.headers ?? {};
+    config.headers.Authorization = `Bearer ${token}`;
   }
+  return config;
+});
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers,
-  });
-
-  if (response.status === 401) {
-    useAuthStore.getState().logout();
-  }
-
-  if (!response.ok) {
-    let detail: unknown;
-    try {
-      detail = await response.json();
-    } catch {
-      detail = await response.text().catch(() => undefined);
+apiClient.interceptors.response.use(
+  (resp) => resp,
+  (err: AxiosError) => {
+    const status = err.response?.status ?? 0;
+    if (status === 401) {
+      useAuthStore.getState().logout();
     }
+    const detail = err.response?.data;
     const msg =
       typeof detail === 'object' && detail !== null && 'detail' in detail
         ? String((detail as { detail: unknown }).detail)
-        : `Request failed with status ${response.status}`;
-    throw new ApiError(msg, response.status, detail);
+        : err.message || `Request failed with status ${status || 'network error'}`;
+    return Promise.reject(new ApiError(msg, status, detail));
+  },
+);
+
+async function requestJson<T>(path: string, config: AxiosRequestConfig = {}): Promise<T> {
+  const resp = await apiClient.request<T>({ url: path, ...config });
+  return resp.data;
+}
+
+function mapNeo4jNodeToGraphNode(node: BackendGraphNode): GraphNodeData {
+  const labels = node.labels.map((l) => l.toLowerCase());
+  let type: GraphEntityType = 'feature';
+  if (labels.includes('decision')) type = 'decision';
+  else if (labels.includes('person')) type = 'person';
+  else if (labels.includes('team')) type = 'team';
+  else if (labels.includes('vendor')) type = 'vendor';
+  else if (labels.includes('project')) type = 'project';
+  else if (labels.includes('document') || labels.includes('message')) type = 'document';
+
+  const props = node.properties ?? {};
+  const label = String(
+    props.title ?? props.name ?? props.channel_or_subject ?? props.source_id ?? node.id,
+  );
+  const rawStatus = typeof props.status === 'string' ? props.status : undefined;
+  const status =
+    rawStatus && ['active', 'superseded', 'disputed', 'needs_review'].includes(rawStatus)
+      ? (rawStatus as DecisionStatus)
+      : undefined;
+
+  const metadata: Record<string, string | number | boolean> = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
+      metadata[k] = v;
+    }
   }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
+  return {
+    id: node.id,
+    label,
+    type,
+    code: node.labels[0]?.slice(0, 3).toUpperCase(),
+    subtitle: typeof props.source === 'string' ? props.source : node.labels[0],
+    status,
+    confidence: typeof props.confidence === 'number' ? props.confidence : undefined,
+    summary: typeof props.summary === 'string' ? props.summary : undefined,
+    metadata,
+  };
+}
 
-  return (await response.json()) as T;
+function mapRelToGraphEdge(rel: BackendGraphRelationship, idx: number): GraphEdgeData {
+  return {
+    id: `${rel.source_id}-${rel.relationship_type}-${rel.target_id}-${idx}`,
+    source: rel.source_id,
+    target: rel.target_id,
+    label: rel.relationship_type,
+  };
 }
 
 export const orgMindApi = {
-  // POST /auth/login
+  // Authentication & Identity
   login: (payload: LoginRequest) =>
     requestJson<LoginResponse>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      data: payload,
     }),
 
-  // GET /sources
+  getMe: () => requestJson<User>('/auth/me'),
+
+  // Workspaces, Privacy & RBAC Members
+  getWorkspace: () => requestJson<WorkspaceRecord>('/workspaces/me'),
+
+  updateWorkspace: (payload: WorkspaceUpdatePayload) =>
+    requestJson<WorkspaceRecord>('/workspaces/me', {
+      method: 'PATCH',
+      data: payload,
+    }),
+
+  listRoles: () => requestJson<RoleRecord[]>('/roles'),
+
+  listMembers: () => requestJson<User[]>('/workspaces/members'),
+
+  addMember: (payload: MemberCreatePayload) =>
+    requestJson<User>('/workspaces/members', {
+      method: 'POST',
+      data: payload,
+    }),
+
+  updateMemberRole: (userId: string, role_name: UserRole) =>
+    requestJson<User>(`/workspaces/members/${encodeURIComponent(userId)}/role`, {
+      method: 'PATCH',
+      data: { role_name },
+    }),
+
+  // Sources & Ingestion
   getSources: () => requestJson<SourceConnector[]>('/sources'),
 
-  // POST /sources/{type}/connect
   connectSource: (type: SourceType | string, body?: Record<string, unknown>) =>
-    requestJson<{ authorization_url?: string; source?: SourceConnector; status?: string }>(
+    requestJson<{ authorization_url?: string; source?: SourceConnector; status?: string; message?: string }>(
       `/sources/${encodeURIComponent(type)}/connect`,
       {
         method: 'POST',
-        body: body ? JSON.stringify(body) : undefined,
+        data: body ?? {},
       },
     ),
 
-  // POST /sources/{id}/sync
-  syncSource: (id: string) =>
-    requestJson<{ status: string; synced_at?: string; items_ingested?: number }>(
+  syncSource: (id: string, incremental = true) =>
+    requestJson<{ status: string; task_id?: string; synced_at?: string; items_ingested?: number }>(
       `/sources/${encodeURIComponent(id)}/sync`,
-      { method: 'POST' },
+      { method: 'POST', data: { incremental } },
     ),
 
-  // GET /decisions
-  getDecisions: (params?: {
-    q?: string;
-    date_range?: string;
-    tag?: string;
-    status?: string;
-    source?: string;
-    team?: string;
-  }) => {
-    const sp = new URLSearchParams();
-    if (params) {
-      for (const [k, v] of Object.entries(params)) {
-        if (v && v !== 'all') sp.set(k, v);
-      }
+  uploadTranscript: (file: File, title?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (title?.trim()) {
+      form.append('title', title.trim());
     }
-    const qs = sp.toString();
-    return requestJson<Decision[]>(`/decisions${qs ? `?${qs}` : ''}`);
+    return requestJson<TranscriptUploadResponse>('/sources/meetings/upload', {
+      method: 'POST',
+      data: form,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
   },
 
-  // GET /decisions/{id}
+  ingestSynthetic: (count = 12, seed = 42, async_mode = false) =>
+    requestJson<{ items_received?: number; items_inserted?: number; status?: string; task_id?: string }>(
+      '/ingestion/synthetic',
+      { method: 'POST', data: { count, seed, async_mode } },
+    ),
+
+  listRawItems: (params?: { source?: string; limit?: number }) =>
+    requestJson<RawItemRecord[]>('/ingestion/raw-items', { params }),
+
+  // Cleaner / Provenance Inspector
+  listCleanItems: (params?: { source?: string; limit?: number }) =>
+    requestJson<CleanItemRecord[]>('/cleaning/clean-items', { params }),
+
+  getCleanItem: (cleanItemId: string) =>
+    requestJson<CleanItemRecord>(`/cleaning/clean-items/${encodeURIComponent(cleanItemId)}`),
+
+  resolveCleanSpan: (cleanItemId: string, cleanStart: number, cleanEnd: number) =>
+    requestJson<SpanResolutionResult>(
+      `/cleaning/clean-items/${encodeURIComponent(cleanItemId)}/resolve-span`,
+      { params: { clean_start: cleanStart, clean_end: cleanEnd } },
+    ),
+
+  // Decisions & Review Queue
+  getDecisions: (params?: {
+    q?: string;
+    tag?: string;
+    status?: string;
+    limit?: number;
+  }) => {
+    const query: Record<string, string | number> = {};
+    if (params?.q) query.q = params.q;
+    if (params?.tag && params.tag !== 'all') query.tag = params.tag;
+    if (params?.status && params.status !== 'all') query.status = params.status;
+    if (params?.limit) query.limit = params.limit;
+    return requestJson<Decision[]>('/decisions', { params: query });
+  },
+
   getDecision: (id: string) => requestJson<Decision>(`/decisions/${encodeURIComponent(id)}`),
 
-  // PATCH /decisions/{id}
   patchDecision: (id: string, payload: DecisionPatchPayload) =>
     requestJson<Decision>(`/decisions/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      data: payload,
     }),
 
-  // GET /graph?center=&depth=
-  getGraph: (center = '', depth = 2) => {
-    const sp = new URLSearchParams();
-    if (center) sp.set('center', center);
-    sp.set('depth', String(depth));
-    return requestJson<GraphResponse>(`/graph?${sp.toString()}`);
+  getReviewQueue: () =>
+    requestJson<ReviewQueueItem[]>('/review-queue', { params: { status: 'pending' } }),
+
+  // Knowledge Graph (real /graph/nodes, /graph/relationships, /graph/decisions/{id}, /graph/stats)
+  getGraphStats: () => requestJson<GraphStatsResponse>('/graph/stats'),
+
+  buildGraph: (decisionIds?: string[]) =>
+    requestJson<{ decisions_processed: number; nodes_upserted: number; relationships_upserted: number }>(
+      '/graph/build',
+      { method: 'POST', data: decisionIds ? { decision_ids: decisionIds } : {} },
+    ),
+
+  getGraph: async (center = '', depth = 2): Promise<GraphResponse> => {
+    const cleanCenter = center.trim();
+    if (cleanCenter) {
+      try {
+        const sub = await requestJson<DecisionSubgraphResponse>(
+          `/graph/decisions/${encodeURIComponent(cleanCenter)}`,
+        );
+        const nodeMap = new Map<string, GraphNodeData>();
+        nodeMap.set(sub.decision.id, mapNeo4jNodeToGraphNode(sub.decision));
+        for (const n of sub.neighbors) {
+          nodeMap.set(n.id, mapNeo4jNodeToGraphNode(n));
+        }
+        const edges = sub.relationships.map(mapRelToGraphEdge);
+
+        // Expand neighbor Decisions up to requested depth if depth > 1
+        if (depth > 1) {
+          const neighborDecIds = sub.neighbors
+            .filter((n) => n.labels.includes('Decision'))
+            .map((n) => n.id)
+            .slice(0, 6);
+          const secondHops = await Promise.allSettled(
+            neighborDecIds.map((nid) =>
+              requestJson<DecisionSubgraphResponse>(`/graph/decisions/${encodeURIComponent(nid)}`),
+            ),
+          );
+          for (const hopRes of secondHops) {
+            if (hopRes.status !== 'fulfilled') continue;
+            nodeMap.set(hopRes.value.decision.id, mapNeo4jNodeToGraphNode(hopRes.value.decision));
+            for (const n of hopRes.value.neighbors) {
+              if (!nodeMap.has(n.id)) nodeMap.set(n.id, mapNeo4jNodeToGraphNode(n));
+            }
+            for (const rel of hopRes.value.relationships) {
+              edges.push(mapRelToGraphEdge(rel, edges.length));
+            }
+          }
+        }
+        return { center: cleanCenter, depth, nodes: Array.from(nodeMap.values()), edges };
+      } catch (err) {
+        // If centered entity isn't a Decision ID, fall back to listing matching workspace graph nodes + relationships
+        if (!(err instanceof ApiError && err.status === 404)) {
+          throw err;
+        }
+      }
+    }
+
+    const [rawNodes, rawRels] = await Promise.all([
+      requestJson<BackendGraphNode[]>('/graph/nodes', {
+        params: { q: cleanCenter || undefined, limit: 150 },
+      }),
+      requestJson<BackendGraphRelationship[]>('/graph/relationships', {
+        params: { limit: 300 },
+      }),
+    ]);
+
+    const nodes = rawNodes.map(mapNeo4jNodeToGraphNode);
+    const idSet = new Set(nodes.map((n) => n.id));
+    const edges = rawRels
+      .filter((r) => !cleanCenter || (idSet.has(r.source_id) && idSet.has(r.target_id)))
+      .map(mapRelToGraphEdge);
+    return { center: cleanCenter || undefined, depth, nodes, edges };
   },
 
-  // POST /impact
+  // Impact Analysis (POST /impact)
   runImpactAnalysis: (entityId: string, depth = 2) =>
     requestJson<ImpactReport>('/impact', {
       method: 'POST',
-      body: JSON.stringify({ entity_id: entityId, depth }),
+      data: { entity_id: entityId, depth },
     }),
 
-  // GET /agents/status
+  // Agents Monitor & Orchestration Pipeline
   getAgentsStatus: () => requestJson<AgentsStatusResponse>('/agents/status'),
 
-  // GET /review-queue
-  getReviewQueue: () => requestJson<ReviewQueueItem[]>('/review-queue'),
+  listPipelineRuns: (limit = 20) =>
+    requestJson<PipelineRunRecord[]>('/pipeline/runs', { params: { limit } }),
 
-  // POST /feedback
-  submitFeedback: (payload: FeedbackPayload) =>
-    requestJson<{ status: string; id?: string }>('/feedback', {
+  runPipelineSync: (limit = 100, force = false) =>
+    requestJson<PipelineRunRecord>('/pipeline/run', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      data: { limit, force },
     }),
 
-  // POST /ask (Server-Sent Events streaming)
+  runPipelineAsync: (limit = 100, force = false) =>
+    requestJson<{ status: string; run_id: string; task_id: string }>('/pipeline/run/async', {
+      method: 'POST',
+      data: { limit, force },
+    }),
+
+  resumePipelineRun: (runId: string) =>
+    requestJson<PipelineRunRecord>(`/pipeline/runs/${encodeURIComponent(runId)}/resume`, {
+      method: 'POST',
+      data: {},
+    }),
+
+  // POST /ask/stream (Server-Sent Events streaming)
   streamAsk: async (
     question: string,
     onEvent: (event: AskStreamEvent) => void,
@@ -168,7 +362,7 @@ export const orgMindApi = {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
-    const response = await fetch(`${API_BASE}/ask`, {
+    const response = await fetch(`${API_BASE}/ask/stream`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ question }),
@@ -180,8 +374,15 @@ export const orgMindApi = {
     }
 
     if (!response.ok || !response.body) {
-      const msg = await response.text().catch(() => `Ask request failed (${response.status})`);
-      throw new ApiError(msg || `Ask request failed (${response.status})`, response.status);
+      let msg = `Ask request failed (${response.status})`;
+      try {
+        const jsonErr = (await response.json()) as { detail?: unknown };
+        if (jsonErr?.detail) msg = String(jsonErr.detail);
+      } catch {
+        const txt = await response.text().catch(() => '');
+        if (txt) msg = txt;
+      }
+      throw new ApiError(msg, response.status);
     }
 
     const reader = response.body.getReader();

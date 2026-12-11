@@ -1,4 +1,4 @@
-"""Configurable vector embedding providers (OpenAI, Voyage AI, and test double)."""
+"""Configurable vector embedding providers (OpenAI, Voyage AI, local Ollama, and test double)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,11 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 import httpx
+
+from agents.ollama import DEFAULT_OLLAMA_BASE_URL
+
+DEFAULT_OLLAMA_EMBEDDING_MODEL = "nomic-embed-text:latest"
+DEFAULT_OLLAMA_EMBEDDING_DIMENSIONS = 768
 
 
 class EmbeddingProviderError(RuntimeError):
@@ -26,16 +31,35 @@ class EmbeddingDimensionError(EmbeddingProviderError):
 def _validate_vectors(
     vectors: list[list[float]], *, expected_count: int, expected_dims: int
 ) -> list[list[float]]:
-    if len(vectors) != expected_count:
+    if not isinstance(vectors, list) or len(vectors) != expected_count:
+        actual = len(vectors) if isinstance(vectors, list) else type(vectors).__name__
         raise EmbeddingProviderError(
-            f"Expected {expected_count} embedding vectors, received {len(vectors)}"
+            f"Expected {expected_count} embedding vectors, received {actual}"
         )
+    validated: list[list[float]] = []
     for idx, vec in enumerate(vectors):
+        if not isinstance(vec, list):
+            raise EmbeddingProviderError(
+                f"Embedding entry {idx} must be a list of numbers, got {type(vec).__name__}"
+            )
         if len(vec) != expected_dims:
             raise EmbeddingDimensionError(
                 f"Embedding vector {idx} has dimension {len(vec)}, expected {expected_dims}"
             )
-    return vectors
+        cleaned_vec: list[float] = []
+        for elem_idx, val in enumerate(vec):
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                raise EmbeddingProviderError(
+                    f"Embedding vector {idx} element {elem_idx} must be numeric, got {type(val).__name__}"
+                )
+            fval = float(val)
+            if not math.isfinite(fval):
+                raise EmbeddingProviderError(
+                    f"Embedding vector {idx} element {elem_idx} is non-finite ({fval})"
+                )
+            cleaned_vec.append(fval)
+        validated.append(cleaned_vec)
+    return validated
 
 
 class BaseEmbeddingProvider(ABC):
@@ -162,6 +186,105 @@ class VoyageEmbeddingProvider(_HttpRetryEmbeddingProvider):
             "input_type": "document",
         }
         return headers, body
+
+
+class OllamaEmbeddingProvider(BaseEmbeddingProvider):
+    """Local Ollama `/api/embed` batch embedding provider (e.g. `nomic-embed-text:latest`, 768d)."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        model_name: str = DEFAULT_OLLAMA_EMBEDDING_MODEL,
+        dimensions: int = DEFAULT_OLLAMA_EMBEDDING_DIMENSIONS,
+        max_retries: int = 3,
+        retry_base_delay_seconds: float = 0.25,
+        timeout_seconds: float = 60.0,
+    ) -> None:
+        self.base_url = base_url.strip().rstrip("/")
+        self.model_name = model_name.strip() or DEFAULT_OLLAMA_EMBEDDING_MODEL
+        self.dimensions = dimensions
+        self.max_retries = max(1, max_retries)
+        self.retry_base_delay_seconds = retry_base_delay_seconds
+        self.timeout_seconds = timeout_seconds
+
+    def embed_texts(self, texts: list[str]) -> list[list[float]]:
+        if not texts:
+            return []
+        if not self.base_url:
+            raise EmbeddingCredentialsError(
+                "Missing OLLAMA_BASE_URL. Set OLLAMA_BASE_URL in .env "
+                f"(default '{DEFAULT_OLLAMA_BASE_URL}') to generate local embeddings with Ollama."
+            )
+        if not self.model_name:
+            raise EmbeddingCredentialsError("Missing Ollama embedding model name.")
+
+        url = f"{self.base_url}/api/embed"
+        body = {
+            "model": self.model_name,
+            "input": texts,
+        }
+
+        last_exc: Exception | None = None
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    resp = client.post(url, json=body)
+
+                if resp.status_code in {429, 500, 502, 503, 504} and attempt < self.max_retries:
+                    delay = self.retry_base_delay_seconds * (2 ** (attempt - 1))
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+
+                if resp.status_code == 404:
+                    raise EmbeddingProviderError(
+                        f"Ollama embedding model or endpoint not found (404) at {url}. "
+                        f"Ensure '{self.model_name}' is pulled in Ollama."
+                    )
+
+                if resp.status_code >= 400:
+                    raise EmbeddingProviderError(
+                        f"Ollama embedding API error ({resp.status_code}): {resp.text[:300]}"
+                    )
+
+                try:
+                    data = resp.json()
+                except ValueError as exc:
+                    raise EmbeddingProviderError(
+                        f"Ollama `/api/embed` returned malformed JSON payload: {exc}"
+                    ) from exc
+
+                if not isinstance(data, dict) or "embeddings" not in data:
+                    raise EmbeddingProviderError(
+                        "Ollama `/api/embed` response missing required 'embeddings' field"
+                    )
+
+                raw_embeddings = data["embeddings"]
+                if not isinstance(raw_embeddings, list):
+                    raise EmbeddingProviderError(
+                        "Ollama `/api/embed` 'embeddings' field must be a list"
+                    )
+
+                return _validate_vectors(
+                    raw_embeddings,
+                    expected_count=len(texts),
+                    expected_dims=self.dimensions,
+                )
+
+            except (httpx.TimeoutException, httpx.TransportError, httpx.RequestError) as exc:
+                last_exc = exc
+                if attempt >= self.max_retries:
+                    break
+                delay = self.retry_base_delay_seconds * (2 ** (attempt - 1))
+                if delay > 0:
+                    time.sleep(delay)
+
+        raise EmbeddingProviderError(
+            f"Ollama embedding request failed at {url} after {self.max_retries} attempts: {last_exc}"
+        ) from last_exc
 
 
 class DeterministicTestEmbeddingProvider(BaseEmbeddingProvider):

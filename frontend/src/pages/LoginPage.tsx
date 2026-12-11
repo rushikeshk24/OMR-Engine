@@ -26,7 +26,13 @@ export function LoginPage() {
 
   const submitLogin = async (provider: 'password' | 'google' | 'slack') => {
     setError(null);
-    if (provider === 'password' && (!email.trim() || !password)) {
+    if (provider !== 'password') {
+      setError(
+        `Single Sign-On via ${provider === 'google' ? 'Google' : 'Slack'} is not enabled on this workspace yet. Sign in with your work email and password below.`,
+      );
+      return;
+    }
+    if (!email.trim() || !password) {
       setError('Please enter your work email and password.');
       return;
     }

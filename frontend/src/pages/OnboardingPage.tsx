@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Hash, Mail, Network, Sparkles, Video } from 'lucide-react';
-import { orgMindApi } from '@/api/client';
+import { ApiError, orgMindApi } from '@/api/client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -60,10 +60,35 @@ const WIZARD_CONNECTORS: Array<{
 
 export function OnboardingPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const updateUserWorkspace = useAuthStore((s) => s.updateUserWorkspace);
+  const canManageSources = useAuthStore((s) => s.hasCapability('manage_sources'));
+  const canConfigurePrivacy = useAuthStore((s) => s.hasCapability('configure_privacy'));
   const { governance, updateGovernance, setOnboardingCompleted } = useUiStore();
   const [step, setStep] = useState(1);
   const [connectError, setConnectError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const workspaceQuery = useQuery({
+    queryKey: ['workspace'],
+    queryFn: orgMindApi.getWorkspace,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const ws = workspaceQuery.data;
+    if (!ws) return;
+    updateGovernance({
+      workspaceName: ws.name,
+      domain: ws.domain ?? '',
+      primaryFocus: ws.primary_focus ?? 'Product & Engineering decisions',
+      dataResidency: ws.data_residency === 'us-east' ? 'us-east' : 'eu-central',
+      excludeDirectMessages: ws.exclude_direct_messages,
+      autoRedactPii: ws.auto_redact_pii,
+      mirrorSourcePermissions: ws.mirror_source_permissions,
+      retentionDays: String(ws.retention_days),
+    });
+  }, [workspaceQuery.data, updateGovernance]);
 
   const { data: sources } = useQuery({
     queryKey: ['sources'],
@@ -78,13 +103,48 @@ export function OnboardingPage() {
       if (res.authorization_url) {
         window.open(res.authorization_url, '_blank', 'noopener,noreferrer');
       }
+      void queryClient.invalidateQueries({ queryKey: ['sources'] });
     },
     onError: (err) => {
-      setConnectError(err instanceof Error ? err.message : 'Unable to start OAuth flow.');
+      setConnectError(err instanceof Error ? err.message : 'Unable to start source connection.');
+    },
+  });
+
+  const saveWorkspaceMutation = useMutation({
+    mutationFn: () =>
+      orgMindApi.updateWorkspace({
+        name: governance.workspaceName.trim() || undefined,
+        domain: governance.domain.trim() || undefined,
+        primary_focus: governance.primaryFocus,
+        data_residency: governance.dataResidency,
+        retention_days: Number(governance.retentionDays) || 365,
+        exclude_direct_messages: governance.excludeDirectMessages,
+        auto_redact_pii: governance.autoRedactPii,
+        mirror_source_permissions: governance.mirrorSourcePermissions,
+      }),
+    onSuccess: (ws) => {
+      setSaveError(null);
+      updateUserWorkspace(ws.name);
+      void queryClient.invalidateQueries({ queryKey: ['workspace'] });
+      setOnboardingCompleted(true);
+      navigate('/dashboard');
+    },
+    onError: (err) => {
+      if (err instanceof ApiError && err.status === 403) {
+        // Non-admin users can finish local onboarding view without admin PATCH permission
+        setOnboardingCompleted(true);
+        navigate('/dashboard');
+        return;
+      }
+      setSaveError(err instanceof Error ? err.message : 'Unable to save workspace preferences.');
     },
   });
 
   const handleFinish = () => {
+    if (canConfigurePrivacy) {
+      saveWorkspaceMutation.mutate();
+      return;
+    }
     updateUserWorkspace(governance.workspaceName);
     setOnboardingCompleted(true);
     navigate('/dashboard');
@@ -247,7 +307,7 @@ export function OnboardingPage() {
                     <Button
                       size="sm"
                       variant={connected ? 'outline' : 'default'}
-                      disabled={connectMutation.isPending}
+                      disabled={!canManageSources || connectMutation.isPending}
                       onClick={() => connectMutation.mutate(type)}
                     >
                       {connected ? 'Reconnect' : 'Connect'}
@@ -330,14 +390,20 @@ export function OnboardingPage() {
               </label>
             </div>
 
+            {saveError && (
+              <p role="alert" className="rounded-md border border-conflict/30 bg-conflict-tint px-3 py-2 text-xs text-on-conflict-tint">
+                {saveError}
+              </p>
+            )}
+
             <div className="flex items-center justify-between pt-2">
               <Button variant="outline" onClick={() => setStep(2)}>
                 <ArrowLeft className="h-4 w-4" />
                 <span>Back</span>
               </Button>
-              <Button onClick={handleFinish}>
+              <Button onClick={handleFinish} disabled={saveWorkspaceMutation.isPending}>
                 <Sparkles className="h-4 w-4" />
-                <span>Launch OrgMind workspace</span>
+                <span>{saveWorkspaceMutation.isPending ? 'Saving...' : 'Launch OrgMind workspace'}</span>
               </Button>
             </div>
           </Card>

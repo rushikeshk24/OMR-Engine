@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Background,
   Controls,
@@ -11,7 +11,7 @@ import {
   type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { List, Network, Search } from 'lucide-react';
+import { List, Network, RefreshCw, Search } from 'lucide-react';
 import { orgMindApi } from '@/api/client';
 import { ApiErrorState, EmptyState } from '@/components/shared/EmptyState';
 import { GraphNodeShape, type OrgFlowNode } from '@/components/shared/GraphNodeShape';
@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Slider } from '@/components/ui/slider';
+import { useAuthStore } from '@/store/authStore';
 import type { GraphEntityType, GraphNodeData } from '@/types/orgmind';
 
 const NODE_TYPES = { orgEntity: GraphNodeShape };
@@ -37,6 +38,8 @@ const ALL_ENTITY_TYPES: Array<{ type: GraphEntityType; label: string; shape: str
 export function KnowledgeGraphPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCenter = searchParams.get('center') ?? '';
+  const queryClient = useQueryClient();
+  const canManageSources = useAuthStore((s) => s.hasCapability('manage_sources'));
 
   const [centerId, setCenterId] = useState(initialCenter);
   const [searchInput, setSearchInput] = useState(initialCenter);
@@ -46,6 +49,7 @@ export function KnowledgeGraphPage() {
     new Set(['person', 'decision', 'feature', 'project', 'document', 'vendor', 'team']),
   );
   const [selectedNode, setSelectedNode] = useState<GraphNodeData | null>(null);
+  const [buildNotice, setBuildNotice] = useState<string | null>(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState<OrgFlowNode>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
@@ -54,6 +58,26 @@ export function KnowledgeGraphPage() {
     queryKey: ['graph', centerId, depth],
     queryFn: () => orgMindApi.getGraph(centerId, depth),
     retry: false,
+  });
+
+  const statsQuery = useQuery({
+    queryKey: ['graph-stats'],
+    queryFn: orgMindApi.getGraphStats,
+    retry: false,
+  });
+
+  const buildMutation = useMutation({
+    mutationFn: () => orgMindApi.buildGraph(),
+    onSuccess: (res) => {
+      setBuildNotice(
+        `Graph rebuilt: ${res.decisions_processed} decisions, ${res.nodes_upserted} nodes, ${res.relationships_upserted} relationships.`,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['graph'] });
+      void queryClient.invalidateQueries({ queryKey: ['graph-stats'] });
+    },
+    onError: (err) => {
+      setBuildNotice(err instanceof Error ? err.message : 'Graph rebuild failed.');
+    },
   });
 
   const filteredRawNodes = useMemo(() => {
@@ -144,28 +168,53 @@ export function KnowledgeGraphPage() {
           </p>
         </div>
 
-        {/* Accessible Text / List Alternative Toggle (design.md §9) */}
-        <div className="inline-flex rounded-md border border-border bg-card p-1 dark:border-slate-700">
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === 'graph' ? 'default' : 'ghost'}
-            onClick={() => setViewMode('graph')}
-          >
-            <Network className="h-4 w-4" aria-hidden="true" />
-            <span>Graph</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={viewMode === 'list' ? 'default' : 'ghost'}
-            onClick={() => setViewMode('list')}
-          >
-            <List className="h-4 w-4" aria-hidden="true" />
-            <span>List view</span>
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {statsQuery.data && (
+            <Badge variant="outline" className="font-mono">
+              {statsQuery.data.total_nodes} nodes · {statsQuery.data.total_relationships} edges
+            </Badge>
+          )}
+          {canManageSources && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={buildMutation.isPending}
+              onClick={() => buildMutation.mutate()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{buildMutation.isPending ? 'Rebuilding...' : 'Rebuild graph'}</span>
+            </Button>
+          )}
+          {/* Accessible Text / List Alternative Toggle (design.md §9) */}
+          <div className="inline-flex rounded-md border border-border bg-card p-1 dark:border-slate-700">
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === 'graph' ? 'default' : 'ghost'}
+              onClick={() => setViewMode('graph')}
+            >
+              <Network className="h-4 w-4" aria-hidden="true" />
+              <span>Graph</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={viewMode === 'list' ? 'default' : 'ghost'}
+              onClick={() => setViewMode('list')}
+            >
+              <List className="h-4 w-4" aria-hidden="true" />
+              <span>List view</span>
+            </Button>
+          </div>
         </div>
       </div>
+
+      {buildNotice && (
+        <div role="status" className="rounded-md border border-border bg-card px-4 py-2 text-xs">
+          {buildNotice}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
         {/* Left Filter Sidebar */}
@@ -235,7 +284,7 @@ export function KnowledgeGraphPage() {
             <Skeleton className="h-[540px] w-full rounded-card" />
           ) : isError ? (
             <ApiErrorState
-              title="Could not load graph from GET /graph"
+              title="Could not load graph from Neo4j (/graph/nodes)"
               error={error}
               onRetry={refetch}
             />

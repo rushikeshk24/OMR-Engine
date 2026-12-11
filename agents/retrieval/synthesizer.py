@@ -3,14 +3,24 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 import httpx
 from pydantic import ValidationError
 
+from agents.ollama import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OLLAMA_MODEL,
+    OllamaConfigError,
+    OllamaError,
+    OllamaOutputError,
+    ollama_chat_json,
+    ollama_chat_stream,
+)
 from agents.query_router.schemas import QueryRoutingPlan
 from agents.retrieval.config import RetrievalConfig
 from agents.retrieval.schemas import (
@@ -73,10 +83,35 @@ def _parse_json_object(raw_text: str) -> dict[str, Any]:
         raise AnswerSynthesisOutputError("Answer synthesizer output must be a JSON object")
     return parsed
 
+def _get_anthropic_error(resp: httpx.Response) -> str:
+    """Extract a useful diagnostic message from an Anthropic API error response."""
+    try:
+        error_data = resp.json()
+        error = error_data.get("error", {})
+
+        if isinstance(error, dict):
+            error_type = error.get("type", "unknown")
+            error_message = error.get("message", "No error message provided")
+        else:
+            error_type = "unknown"
+            error_message = str(error)
+
+        return (
+            f"Anthropic API error ({resp.status_code}): "
+            f"{error_type} - {error_message}"
+        )
+    except (ValueError, AttributeError):
+        return (
+            f"Anthropic API error ({resp.status_code}): "
+            "Unable to parse error response."
+        )
+
+
 
 class BaseAnswerProvider(ABC):
     provider_name: str
     model_name: str
+    supports_token_streaming: bool = False
 
     @abstractmethod
     def synthesize_raw(
@@ -87,6 +122,18 @@ class BaseAnswerProvider(ABC):
         formatted_context: str,
     ) -> dict[str, Any]:
         """Return raw JSON dict matching RawAnswerPayload."""
+
+    def stream_tokens(
+        self,
+        *,
+        query: str,
+        intent: str,
+        formatted_context: str,
+    ) -> Iterator[str]:
+        """Yield incremental answer tokens when `supports_token_streaming` is True."""
+        raise NotImplementedError(
+            f"Provider '{self.provider_name}' does not support incremental token streaming."
+        )
 
 
 class AnthropicAnswerProvider(BaseAnswerProvider):
@@ -147,12 +194,10 @@ class AnthropicAnswerProvider(BaseAnswerProvider):
                 if resp.status_code in {429, 500, 502, 503, 529} and attempt < self.max_retries:
                     time.sleep(min(2.0, 0.25 * (2 ** (attempt - 1))))
                     continue
-                if resp.status_code == 401:
-                    raise AnswerSynthesisCredentialsError(
-                        "Anthropic API rejected ANTHROPIC_API_KEY (401)"
-                    )
+                if resp.status_code in {401, 403}:
+                    raise AnswerSynthesisCredentialsError(_get_anthropic_error(resp))
                 if resp.status_code >= 400:
-                    raise AnswerSynthesisError(f"Anthropic API error ({resp.status_code})")
+                    raise AnswerSynthesisError(_get_anthropic_error(resp))
                 data = resp.json()
                 blocks = data.get("content") or []
                 text_parts = [
@@ -176,10 +221,171 @@ class AnthropicAnswerProvider(BaseAnswerProvider):
         ) from last_exc
 
 
+class AnthropicStreamingAnswerProvider(AnthropicAnswerProvider):
+    """Anthropic Claude Messages API client supporting genuine token-level SSE streaming."""
+
+    supports_token_streaming: bool = True
+
+    def stream_tokens(
+        self,
+        *,
+        query: str,
+        intent: str,
+        formatted_context: str,
+    ) -> Iterator[str]:
+        if not self.api_key:
+            raise AnswerSynthesisCredentialsError(
+                "Missing ANTHROPIC_API_KEY. Set ANTHROPIC_API_KEY in .env (see .env.example) "
+                "to stream organizational answers with Claude."
+            )
+
+        user_prompt = (
+            f"Query Intent: {intent}\n"
+            f"Question: {query}\n\n"
+            "Provide a clear, evidence-grounded organizational answer citing only facts "
+            f"present below.\n\nRetrieved Organizational Context:\n{formatted_context}"
+        )
+        headers = {
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        body = {
+            "model": self.model_name,
+            "max_tokens": 1200,
+            "temperature": 0,
+            "stream": True,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+
+        with httpx.Client(timeout=self.timeout_seconds) as client:
+            with client.stream("POST", self.API_URL, headers=headers, json=body) as resp:
+                if resp.status_code in {401, 403}:
+                    raise AnswerSynthesisCredentialsError(_get_anthropic_error(resp))
+                if resp.status_code >= 400:
+                    raise AnswerSynthesisError(
+                        "Anthropic streaming request failed: " + _get_anthropic_error(resp)
+                    )
+                for line in resp.iter_lines():
+                    if not line or not line.startswith("data:"):
+                        continue
+                    payload_str = line[5:].strip()
+                    if not payload_str or payload_str == "[DONE]":
+                        continue
+                    try:
+                        evt = json.loads(payload_str)
+                    except json.JSONDecodeError:
+                        continue
+                    if evt.get("type") == "content_block_delta":
+                        delta = evt.get("delta") or {}
+                        text_chunk = delta.get("text")
+                        if text_chunk:
+                            yield str(text_chunk)
+
+
+class OllamaAnswerProvider(BaseAnswerProvider):
+    """Local Ollama HTTP API client for evidence-grounded answer synthesis."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        model_name: str = DEFAULT_OLLAMA_MODEL,
+        max_retries: int = 3,
+        timeout_seconds: float = 90.0,
+    ) -> None:
+        self.base_url = base_url.strip().rstrip("/")
+        self.model_name = model_name.strip() or DEFAULT_OLLAMA_MODEL
+        self.max_retries = max(1, max_retries)
+        self.timeout_seconds = timeout_seconds
+
+    def synthesize_raw(
+        self,
+        *,
+        query: str,
+        intent: str,
+        formatted_context: str,
+    ) -> dict[str, Any]:
+        user_prompt = (
+            f"Query Intent: {intent}\n"
+            f"Question: {query}\n\n"
+            f"Retrieved Organizational Context:\n{formatted_context}"
+        )
+        try:
+            payload = ollama_chat_json(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=_SYNTHESIS_SYSTEM_PROMPT,
+                user_prompt=user_prompt,
+                max_retries=self.max_retries,
+                timeout_seconds=self.timeout_seconds,
+                context_label="Ollama answer synthesizer",
+            )
+        except OllamaConfigError as exc:
+            raise AnswerSynthesisCredentialsError(str(exc)) from exc
+        except OllamaOutputError as exc:
+            raise AnswerSynthesisOutputError(str(exc)) from exc
+        except OllamaError as exc:
+            raise AnswerSynthesisError(str(exc)) from exc
+
+        for list_field in (
+            "key_findings",
+            "supporting_decision_ids",
+            "cited_evidence",
+            "limitations",
+        ):
+            if payload.get(list_field) is None:
+                payload[list_field] = []
+        return payload
+
+
+class OllamaStreamingAnswerProvider(OllamaAnswerProvider):
+    """Local Ollama client supporting incremental token streaming via `/api/chat`."""
+
+    supports_token_streaming: bool = True
+
+    def stream_tokens(
+        self,
+        *,
+        query: str,
+        intent: str,
+        formatted_context: str,
+    ) -> Iterator[str]:
+        system_prompt = (
+            "You are OrgMind's Organizational Memory Reasoning Assistant. "
+            "Provide a clear, evidence-grounded answer using ONLY the retrieved organizational context."
+        )
+        user_prompt = (
+            f"Query Intent: {intent}\n"
+            f"Question: {query}\n\n"
+            f"Retrieved Organizational Context:\n{formatted_context}"
+        )
+        try:
+            yield from ollama_chat_stream(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                timeout_seconds=self.timeout_seconds,
+            )
+        except OllamaConfigError as exc:
+            raise AnswerSynthesisCredentialsError(str(exc)) from exc
+        except OllamaOutputError as exc:
+            raise AnswerSynthesisOutputError(str(exc)) from exc
+        except OllamaError as exc:
+            raise AnswerSynthesisError(str(exc)) from exc
+
+
 class DeterministicTestAnswerProvider(BaseAnswerProvider):
     """Deterministic test answer generator strictly for unit and container verification."""
 
     provider_name = "test-deterministic"
+    _EXCERPT_RE = re.compile(
+        r"Excerpt \[\d+\] \([^:]+:([^|\s]+)[^)]*\):\n(.+?)(?=\n\n---|\n\nExcerpt \[\d+\]|\n\[Retrieval Warning:|\Z)",
+        re.DOTALL,
+    )
 
     def __init__(
         self,
@@ -199,6 +405,19 @@ class DeterministicTestAnswerProvider(BaseAnswerProvider):
     ) -> dict[str, Any]:
         if self._responder is not None:
             return self._responder(query, intent, formatted_context)
+        cited: list[dict[str, str]] = []
+        for match in self._EXCERPT_RE.finditer(formatted_context):
+            src_id = match.group(1).strip()
+            quote_text = match.group(2).strip()[:360]
+            if src_id and quote_text:
+                first_sentence = quote_text.split(".")[0].strip() or quote_text
+                cited.append(
+                    {
+                        "claim": first_sentence,
+                        "source_id": src_id,
+                        "quote": quote_text,
+                    }
+                )
         lines = [ln.strip() for ln in formatted_context.splitlines() if ln.strip()][:3]
         summary = " ".join(lines) or "Synthesized from retrieved organizational records."
         return {
@@ -206,7 +425,7 @@ class DeterministicTestAnswerProvider(BaseAnswerProvider):
             "confidence": 0.85,
             "key_findings": lines[:2],
             "supporting_decision_ids": [],
-            "cited_evidence": [],
+            "cited_evidence": cited,
             "limitations": [],
             "insufficient_evidence": False,
         }
@@ -315,15 +534,20 @@ class AnswerSynthesizer:
             claim = str(c.get("claim") or "").strip()
             if not src_id or src_id not in catalog_by_source_id:
                 continue
-            ref = catalog_by_source_id[src_id][0]
+            candidates = catalog_by_source_id[src_id]
+            ref = next(
+                (ev for ev in candidates if quote and ev.quote.strip() == quote),
+                candidates[0],
+            )
+            exact_quote_match = (not quote) or (ref.quote.strip() == quote)
             claim_links.append(
                 ClaimCitationLink(
                     claim=claim or ref.claim,
                     source_id=src_id,
                     quote=quote or ref.quote,
                     decision_id=ref.decision_id,
-                    raw_start=ref.raw_start,
-                    raw_end=ref.raw_end,
+                    raw_start=ref.raw_start if exact_quote_match else None,
+                    raw_end=ref.raw_end if exact_quote_match else None,
                     verified_by_verifier=False,
                 )
             )

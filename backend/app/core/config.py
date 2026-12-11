@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     chroma_host: str = "localhost"
     chroma_port: int = 8001
     chroma_collection: str = "org_chunks"
+    chroma_collection_version: str = "v1"
 
     # Security (override via env in staging/production)
     jwt_secret_key: str = "dev-only-insecure-secret-change-in-production-32b"
@@ -57,6 +58,13 @@ class Settings(BaseSettings):
     # Classifier Agent
     classifier_relevance_threshold: float = 0.55
     classifier_version: str = "1.0.0"
+
+    # Ollama (local LLM & Embeddings)
+    ollama_base_url: str = "http://host.docker.internal:11434"
+    ollama_model: str = "qwen2.5:1.5b"
+    ollama_embedding_model: str = "nomic-embed-text:latest"
+    ollama_embedding_dimensions: int = 768
+    ollama_timeout_seconds: float = 60.0
 
     # Extractor Agent
     anthropic_api_key: str = ""
@@ -108,6 +116,21 @@ class Settings(BaseSettings):
     answer_provider: str = "anthropic"
     answer_model: str = "claude-sonnet-4-20250514"
     answer_max_retries: int = 3
+
+    # Citation Verifier Agent (Phase 4)
+    citation_verifier_provider: str = "anthropic"
+    citation_verifier_model: str = "claude-sonnet-4-20250514"
+    citation_verifier_version: str = "1.0.0"
+    citation_verifier_support_threshold: float = 0.70
+    citation_verifier_partial_threshold: float = 0.45
+    citation_verifier_max_retries: int = 3
+
+    # Impact Analysis Agent (Phase 4)
+    impact_default_depth: int = 2
+    impact_max_depth: int = 5
+    impact_high_risk_threshold: float = 0.70
+    impact_medium_risk_threshold: float = 0.35
+    impact_hop_decay_factor: float = 0.65
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -8,7 +8,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.chroma_client import get_or_create_org_chunks_collection
+from app.db.chroma_client import (
+    get_or_create_org_chunks_collection,
+    resolve_chroma_collection_name,
+    resolve_embedding_target,
+)
 from app.models.decision import Decision, DecisionCandidate
 from app.models.governance import AuditLog
 from app.models.ingestion import CleanItem
@@ -43,6 +47,7 @@ from agents.embedder import (  # noqa: E402
     EmbeddingCredentialsError,
     EmbeddingDimensionError,
     EmbeddingProviderError,
+    OllamaEmbeddingProvider,
     OpenAIEmbeddingProvider,
     VoyageEmbeddingProvider,
 )
@@ -54,23 +59,32 @@ class EmbeddingNotFoundError(LookupError):
 
 def build_default_embedding_provider() -> BaseEmbeddingProvider:
     settings = get_settings()
-    provider_name = settings.embedding_provider.strip().lower()
+    provider_name, resolved_model, resolved_dims = resolve_embedding_target(settings)
     if provider_name == "openai":
         return OpenAIEmbeddingProvider(
             api_key=settings.openai_api_key,
-            model_name=settings.embedding_model,
-            dimensions=settings.embedding_dimensions,
+            model_name=resolved_model,
+            dimensions=resolved_dims,
             max_retries=settings.embedder_max_retries,
         )
     if provider_name == "voyage":
         return VoyageEmbeddingProvider(
             api_key=settings.voyage_api_key,
-            model_name=settings.embedding_model,
-            dimensions=settings.embedding_dimensions,
+            model_name=resolved_model,
+            dimensions=resolved_dims,
             max_retries=settings.embedder_max_retries,
         )
+    if provider_name == "ollama":
+        return OllamaEmbeddingProvider(
+            base_url=settings.ollama_base_url,
+            model_name=resolved_model,
+            dimensions=resolved_dims,
+            max_retries=settings.embedder_max_retries,
+            timeout_seconds=settings.ollama_timeout_seconds,
+        )
     raise EmbeddingProviderError(
-        f"Unsupported embedding_provider '{settings.embedding_provider}'. Expected 'openai' or 'voyage'."
+        f"Unsupported embedding_provider '{settings.embedding_provider}'. "
+        "Expected 'openai', 'voyage', or 'ollama'."
     )
 
 
@@ -80,14 +94,15 @@ class EmbedderService:
     @staticmethod
     def _build_repository(collection: Any | None = None) -> ChromaVectorRepository:
         settings = get_settings()
+        provider_name, resolved_model, resolved_dims = resolve_embedding_target(settings)
         target_col = collection or get_or_create_org_chunks_collection()
         cfg = EmbedderConfig(
             embedder_version=settings.embedder_version,
             chunk_target_tokens=settings.embedder_chunk_target_tokens,
             chunk_overlap_tokens=settings.embedder_chunk_overlap_tokens,
-            embedding_provider=settings.embedding_provider,
-            embedding_model=settings.embedding_model,
-            embedding_dimensions=settings.embedding_dimensions,
+            embedding_provider=provider_name,
+            embedding_model=resolved_model,
+            embedding_dimensions=resolved_dims,
             max_retries=settings.embedder_max_retries,
         )
         return ChromaVectorRepository(collection=target_col, config=cfg)
@@ -258,15 +273,93 @@ class EmbedderService:
         cls, *, workspace_id: str, collection: Any | None = None
     ) -> EmbeddingStatsResponse:
         settings = get_settings()
+        col_name = getattr(collection, "name", None) or resolve_chroma_collection_name(settings)
         repo = cls._build_repository(collection=collection)
         stats = repo.get_stats(
-            workspace_id=workspace_id, collection_name=settings.chroma_collection
+            workspace_id=workspace_id, collection_name=col_name
         )
         return EmbeddingStatsResponse(
             workspace_id=stats.workspace_id,
             collection_name=stats.collection_name,
             total_chunks=stats.total_chunks,
             chunks_by_source=stats.chunks_by_source,
+        )
+
+    @classmethod
+    def reindex_workspace(
+        cls,
+        db: Session,
+        *,
+        workspace_id: str,
+        batch_size: int = 100,
+        force: bool = True,
+        actor_user_id: str | None = None,
+        provider: BaseEmbeddingProvider | None = None,
+        collection: Any | None = None,
+    ) -> EmbeddingRunSummaryResponse:
+        """Re-index all existing CleanItems for a workspace into the active versioned collection."""
+        all_clean_ids = list(
+            db.scalars(
+                select(CleanItem.id)
+                .where(CleanItem.workspace_id == workspace_id)
+                .order_by(CleanItem.created_at.asc())
+            ).all()
+        )
+        if not all_clean_ids:
+            resolved_provider = provider or build_default_embedding_provider()
+            return EmbeddingRunSummaryResponse(
+                workspace_id=workspace_id,
+                embedder_version=get_settings().embedder_version,
+                embedding_model=resolved_provider.model_name,
+                items_processed=0,
+                items_updated=0,
+                items_skipped=0,
+                chunks_upserted=0,
+                chunks_deleted=0,
+                chunk_ids=[],
+            )
+
+        total_processed = 0
+        total_updated = 0
+        total_skipped = 0
+        total_upserted = 0
+        total_deleted = 0
+        all_chunk_ids: list[str] = []
+        last_model = ""
+        last_version = get_settings().embedder_version
+        step = max(1, batch_size)
+
+        for idx in range(0, len(all_clean_ids), step):
+            batch_ids = all_clean_ids[idx : idx + step]
+            res = cls.embed_workspace(
+                db,
+                workspace_id=workspace_id,
+                clean_item_ids=batch_ids,
+                limit=step,
+                force=force,
+                actor_user_id=actor_user_id,
+                provider=provider,
+                collection=collection,
+            )
+            last_model = res.embedding_model
+            last_version = res.embedder_version
+            total_processed += res.items_processed
+            total_updated += res.items_updated
+            total_skipped += res.items_skipped
+            total_upserted += res.chunks_upserted
+            total_deleted += res.chunks_deleted
+            all_chunk_ids.extend(res.chunk_ids)
+
+        return EmbeddingRunSummaryResponse(
+            workspace_id=workspace_id,
+            embedder_version=last_version,
+            embedding_model=last_model,
+            items_processed=total_processed,
+            items_updated=total_updated,
+            items_skipped=total_skipped,
+            chunks_upserted=total_upserted,
+            chunks_deleted=total_deleted,
+            chunk_ids=all_chunk_ids,
         )
 
     @classmethod

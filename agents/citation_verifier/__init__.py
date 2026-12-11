@@ -9,6 +9,7 @@ from agents.citation_verifier.provider import (
     CitationVerifierOutputError,
     CitationVerifierProviderError,
     DeterministicTestSemanticVerifierProvider,
+    OllamaSemanticVerifierProvider,
 )
 from agents.citation_verifier.schemas import (
     AnswerVerificationResult,
@@ -35,6 +36,7 @@ __all__ = [
     "ClaimVerificationResult",
     "ClaimVerificationStatus",
     "DeterministicTestSemanticVerifierProvider",
+    "OllamaSemanticVerifierProvider",
     "OverallVerificationStatus",
     "SemanticEntailmentLabel",
     "SourceRecordSnapshot",

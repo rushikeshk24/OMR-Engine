@@ -42,7 +42,7 @@ export function ReviewQueueItemCard({
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <SourceChip source={item.source} label={item.source_label} />
+            <SourceChip source={item.source} label={item.source_label ?? undefined} />
             <span className="font-mono text-[11px] text-muted-foreground">{item.created_at}</span>
           </div>
           <h4 className="text-sm font-semibold text-foreground">{item.title}</h4>

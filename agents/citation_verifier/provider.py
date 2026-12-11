@@ -15,6 +15,14 @@ from agents.citation_verifier.prompts import (
     CITATION_VERIFIER_SYSTEM_PROMPT,
     build_semantic_verification_prompt,
 )
+from agents.ollama import (
+    DEFAULT_OLLAMA_BASE_URL,
+    DEFAULT_OLLAMA_MODEL,
+    OllamaConfigError,
+    OllamaError,
+    OllamaOutputError,
+    ollama_chat_json,
+)
 
 
 class CitationVerifierProviderError(RuntimeError):
@@ -107,17 +115,21 @@ class AnthropicSemanticVerifierProvider(BaseSemanticVerifierProvider):
             try:
                 with httpx.Client(timeout=self.timeout_seconds) as client:
                     resp = client.post(self.API_URL, headers=headers, json=body)
+
                 if resp.status_code in {429, 500, 502, 503, 529} and attempt < self.max_retries:
                     time.sleep(min(2.0, 0.25 * (2 ** (attempt - 1))))
                     continue
-                if resp.status_code == 401:
+
+                if resp.status_code in {401, 403}:
                     raise CitationVerifierCredentialsError(
-                        "Anthropic API rejected ANTHROPIC_API_KEY (401)"
+                        f"Anthropic authentication error: {resp.status_code} - {resp.text}"
                     )
+
                 if resp.status_code >= 400:
                     raise CitationVerifierProviderError(
-                        f"Anthropic API error ({resp.status_code})"
+                        f"Anthropic API error ({resp.status_code}): {resp.text}"
                     )
+
                 data = resp.json()
                 blocks = data.get("content") or []
                 text_parts = [
@@ -131,6 +143,7 @@ class AnthropicSemanticVerifierProvider(BaseSemanticVerifierProvider):
                         "Anthropic returned empty citation verification output"
                     )
                 return _parse_json_object(raw_out)
+
             except (httpx.RequestError, ValueError) as exc:
                 last_exc = exc
                 if attempt < self.max_retries:
@@ -143,7 +156,46 @@ class AnthropicSemanticVerifierProvider(BaseSemanticVerifierProvider):
         ) from last_exc
 
 
-_NEGATION_WORDS = frozenset({"not", "never", "no", "rejected", "declined", "cancelled", "without"})
+class OllamaSemanticVerifierProvider(BaseSemanticVerifierProvider):
+    """Local Ollama HTTP API client for semantic claim-vs-evidence verification."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        *,
+        base_url: str = DEFAULT_OLLAMA_BASE_URL,
+        model_name: str = DEFAULT_OLLAMA_MODEL,
+        max_retries: int = 3,
+        timeout_seconds: float = 60.0,
+    ) -> None:
+        self.base_url = base_url.strip().rstrip("/")
+        self.model_name = model_name.strip() or DEFAULT_OLLAMA_MODEL
+        self.max_retries = max(1, max_retries)
+        self.timeout_seconds = timeout_seconds
+
+    def verify_entailment(self, *, claim: str, quote: str) -> dict[str, Any]:
+        try:
+            return ollama_chat_json(
+                base_url=self.base_url,
+                model_name=self.model_name,
+                system_prompt=CITATION_VERIFIER_SYSTEM_PROMPT,
+                user_prompt=build_semantic_verification_prompt(claim=claim, quote=quote),
+                max_retries=self.max_retries,
+                timeout_seconds=self.timeout_seconds,
+                context_label="Ollama citation verifier",
+            )
+        except OllamaConfigError as exc:
+            raise CitationVerifierCredentialsError(str(exc)) from exc
+        except OllamaOutputError as exc:
+            raise CitationVerifierOutputError(str(exc)) from exc
+        except OllamaError as exc:
+            raise CitationVerifierProviderError(str(exc)) from exc
+
+
+_NEGATION_WORDS = frozenset(
+    {"not", "never", "no", "rejected", "declined", "cancelled", "without"}
+)
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
