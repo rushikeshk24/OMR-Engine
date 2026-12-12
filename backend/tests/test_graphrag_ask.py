@@ -190,6 +190,8 @@ class _LocalChromaMock:
             return True
         if "$and" in where:
             return all(_LocalChromaMock._matches(meta, s) for s in where["$and"])
+        if "$or" in where:
+            return any(_LocalChromaMock._matches(meta, s) for s in where["$or"])
         k, v = next(iter(where.items()))
         if isinstance(v, dict) and "$contains" in v:
             return isinstance(meta.get(k), list) and v["$contains"] in meta[k]

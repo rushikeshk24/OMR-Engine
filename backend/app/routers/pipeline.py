@@ -12,7 +12,7 @@ from app.schemas.pipeline import (
     PipelineRunResponse,
 )
 from app.services.orchestrator_service import OrchestratorService, PipelineNotFoundError
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.pipeline import process_raw_items_task
 
 router = APIRouter(tags=["orchestration"])
@@ -52,7 +52,7 @@ def _to_run_response(row: PipelineRun) -> PipelineRunResponse:
 @router.post("/pipeline/run", response_model=PipelineRunResponse)
 def run_pipeline(
     payload: PipelineRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> PipelineRunResponse:
     """Execute the LangGraph multi-agent processing pipeline synchronously."""
@@ -79,7 +79,7 @@ def run_pipeline(
 )
 def run_pipeline_async(
     payload: PipelineRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AsyncPipelineRunResponse:
     """Create a durable PipelineRun record and dispatch LangGraph orchestration to Celery."""
@@ -121,7 +121,7 @@ def run_pipeline_async(
 def resume_pipeline_run(
     run_id: str,
     payload: PipelineResumeRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> PipelineRunResponse:
     """Resume a failed or partial PipelineRun without repeating completed stages."""

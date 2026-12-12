@@ -12,7 +12,7 @@ from app.schemas.linking import (
     LinkingRunSummary,
 )
 from app.services.linker_service import LinkerService, LinkingNotFoundError
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.linking import link_decision_candidates_task
 
 router = APIRouter(prefix="/linking", tags=["linking"])
@@ -41,7 +41,7 @@ def _to_link_response(row: DecisionLink) -> DecisionLinkResponse:
 @router.post("/run", response_model=LinkingRunSummary)
 def run_linking(
     payload: LinkingRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> LinkingRunSummary:
     """Run Reasoning Linker Agent synchronously across workspace DecisionCandidates."""
@@ -70,7 +70,7 @@ def run_linking(
 )
 def run_linking_async(
     payload: LinkingRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncLinkingResponse:
     """Enqueue Reasoning Linker Agent task onto Celery/Redis."""
     req = payload or LinkingRunRequest()

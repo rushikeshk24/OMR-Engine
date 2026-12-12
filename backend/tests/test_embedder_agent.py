@@ -63,6 +63,8 @@ class _FakeChromaCollection:
             return True
         if "$and" in where:
             return all(_FakeChromaCollection._matches_where(meta, sub) for sub in where["$and"])
+        if "$or" in where:
+            return any(_FakeChromaCollection._matches_where(meta, sub) for sub in where["$or"])
         if len(where) != 1:
             raise ValueError("ChromaDB where dict must have exactly one operator")
         k, cond = next(iter(where.items()))

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from agents.acl import AclUserContext, can_view_decision_evidence, can_view_evidence
 from agents.embedder.chunker import count_tokens
 from agents.retrieval.config import RetrievalConfig
 from agents.retrieval.schemas import (
@@ -87,6 +88,7 @@ class ContextBuilder:
         workspace_id: str,
         retrieval: HybridRetrievalResult,
         decision_rationales: dict[str, list[str]] | None = None,
+        user_acl: AclUserContext | None = None,
         allowed_access_scope: set[str] | None = None,
     ) -> ContextBundle:
         budget = self.config.max_context_tokens
@@ -99,6 +101,10 @@ class ContextBuilder:
         rationales_map = decision_rationales or {}
 
         for dec in retrieval.decisions:
+            if user_acl is not None and dec.evidence_refs:
+                ev_dicts = [{"source_id": e.source_id, "access_scope": e.access_scope} for e in dec.evidence_refs]
+                if not can_view_decision_evidence(user_acl, ev_dicts):
+                    continue
             block = _format_decision_block(dec, rationales_map.get(dec.decision_id))
             toks = count_tokens(block)
             if sections and used_tokens + toks > budget:
@@ -109,6 +115,10 @@ class ContextBuilder:
             included_decisions.append(dec)
 
         for idx, ch in enumerate(retrieval.chunks, start=1):
+            if user_acl is not None and not can_view_evidence(
+                user_acl, ch.acl_scope or ch.access_scope, workspace_id=workspace_id
+            ):
+                continue
             block = _format_chunk_block(idx, ch)
             toks = count_tokens(block)
             if used_tokens + toks > budget:

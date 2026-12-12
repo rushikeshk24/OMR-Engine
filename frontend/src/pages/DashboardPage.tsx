@@ -3,11 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowRight,
   Bot,
   Cable,
   CheckCircle2,
+  Lock,
   MessageSquareText,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import {
   Area,
@@ -22,18 +25,31 @@ import { orgMindApi } from '@/api/client';
 import { DecisionCard } from '@/components/shared/DecisionCard';
 import { ApiErrorState, EmptyState } from '@/components/shared/EmptyState';
 import { ReviewQueueItemCard } from '@/components/shared/ReviewQueueItem';
+import { RoleBadge } from '@/components/shared/RoleBadge';
+import { SetupChecklist } from '@/components/shared/SetupChecklist';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuthStore } from '@/store/authStore';
+import { resolveUserOrgRole, useAuthStore } from '@/store/authStore';
+import { useUiStore } from '@/store/uiStore';
 import type { ReviewQueueItem } from '@/types/orgmind';
+
+const EMPLOYEE_SUGGESTED_QUESTIONS = [
+  'Why did we choose Vendor X over Vendor Y?',
+  'Who approved the Q3 pricing tier?',
+  'What breaks if we change the checkout feature?',
+  'Which decisions were later reversed?',
+];
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const orgRole = resolveUserOrgRole(user);
+  const isAdmin = orgRole === 'ADMIN';
   const canEdit = useAuthStore((s) => s.hasCapability('verify_and_edit_decisions'));
+  const onboardingCompleted = useUiStore((s) => s.onboardingCompleted);
   const [focusedIndex, setFocusedIndex] = useState<number>(0);
 
   const decisionsQuery = useQuery({
@@ -45,18 +61,35 @@ export function DashboardPage() {
   const sourcesQuery = useQuery({
     queryKey: ['sources'],
     queryFn: orgMindApi.getSources,
+    enabled: isAdmin,
     retry: false,
   });
 
   const reviewQuery = useQuery({
     queryKey: ['review-queue'],
     queryFn: orgMindApi.getReviewQueue,
+    enabled: isAdmin,
     retry: false,
   });
 
   const agentsQuery = useQuery({
     queryKey: ['agents-status'],
     queryFn: orgMindApi.getAgentsStatus,
+    enabled: isAdmin,
+    retry: false,
+  });
+
+  const membersQuery = useQuery({
+    queryKey: ['org-members'],
+    queryFn: orgMindApi.listOrgMembers,
+    enabled: isAdmin,
+    retry: false,
+  });
+
+  const workspaceQuery = useQuery({
+    queryKey: ['workspace'],
+    queryFn: orgMindApi.getWorkspace,
+    enabled: isAdmin,
     retry: false,
   });
 
@@ -78,9 +111,8 @@ export function DashboardPage() {
     },
   });
 
-  const reviewItems = reviewQuery.data ?? [];
+  const reviewItems = isAdmin ? (reviewQuery.data ?? []) : [];
 
-  // Keyboard shortcuts for Review Queue: A = approve, E = edit, R = reject (design.md §8)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -92,7 +124,7 @@ export function DashboardPage() {
       ) {
         return;
       }
-      if (!canEdit || reviewItems.length === 0) return;
+      if (!isAdmin || !canEdit || reviewItems.length === 0) return;
       const item = reviewItems[focusedIndex] ?? reviewItems[0];
       if (!item) return;
 
@@ -110,14 +142,116 @@ export function DashboardPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [canEdit, focusedIndex, navigate, patchMutation, reviewItems]);
+  }, [canEdit, focusedIndex, isAdmin, navigate, patchMutation, reviewItems]);
 
   const decisions = decisionsQuery.data ?? [];
+  const firstName = user?.name?.split(' ')[0] || 'there';
+
+  // Employee Home Variant (no Admin source/review/member API calls)
+  if (!isAdmin) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+                Good morning, {firstName}
+              </h1>
+              <RoleBadge role="EMPLOYEE" />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Ask a plain-English question across verified decisions, docs, and meeting notes you
+              have permission to read.
+            </p>
+          </div>
+          <Button variant="coral" onClick={() => navigate('/ask')}>
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            <span>Ask OrgMind</span>
+          </Button>
+        </div>
+
+        <Card className="p-5 space-y-4 border-deep-teal/25 bg-deep-teal/5 dark:bg-deep-teal/10">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-foreground">Try asking</h2>
+            <span className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5 text-deep-teal" aria-hidden="true" />
+              ACL-scoped to your permissions
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {EMPLOYEE_SUGGESTED_QUESTIONS.map((q) => (
+              <Button
+                key={q}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/ask?q=${encodeURIComponent(q)}`)}
+              >
+                <span>{q}</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            ))}
+          </div>
+        </Card>
+
+        {decisionsQuery.isError && (
+          <ApiErrorState
+            title="Could not load accessible decisions"
+            error={decisionsQuery.error}
+            onRetry={decisionsQuery.refetch}
+          />
+        )}
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-foreground">Recent decisions</h2>
+            <Link
+              to="/decisions"
+              className="text-xs font-medium text-deep-teal hover:underline dark:text-[#419DA8]"
+            >
+              View all
+            </Link>
+          </div>
+
+          {decisionsQuery.isLoading ? (
+            <div className="space-y-3">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : decisions.length === 0 ? (
+            <EmptyState
+              title="Nothing you can access yet"
+              description="No workspace decisions are currently accessible under your permissions. Ask your workspace Admin to connect public channels or invite you to restricted docs."
+              actionLabel="Ask OrgMind anyway"
+              actionTo="/ask"
+            />
+          ) : (
+            <div className="space-y-3">
+              {decisions.slice(0, 6).map((d) => (
+                <DecisionCard key={d.id} decision={d} />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  // Admin Home Variant
   const sources = sourcesQuery.data ?? [];
   const connectedSources = sources.filter((s) => s.status === 'connected').length;
   const conflictCount = decisions.filter((d) => d.status === 'disputed').length;
+  const membersCount = membersQuery.data?.members?.length ?? 0;
+  const pendingInvitesCount =
+    membersQuery.data?.invitations?.filter((i) => i.status === 'pending').length ?? 0;
 
-  // Derive chart series directly from real decisions grouped by date
+  const hasConnectedSource = connectedSources > 0;
+  const hasConfiguredScope = sources.some(
+    (s) => (s.channels_or_labels?.length ?? 0) > 0 || Boolean(s.scope && Object.keys(s.scope).length),
+  );
+  const hasInvitedMembers = membersCount > 1 || pendingInvitesCount > 0;
+  const hasConfiguredPrivacy = Boolean(workspaceQuery.data?.auto_redact_pii);
+
   const chartData = Object.entries(
     decisions.reduce<Record<string, number>>((acc, d) => {
       const day = d.decided_at?.slice(0, 10) || 'Unknown';
@@ -132,7 +266,6 @@ export function DashboardPage() {
       return arr;
     }, []);
 
-  const firstName = user?.name?.split(' ')[0] || 'there';
   const hasAnyError =
     decisionsQuery.isError && sourcesQuery.isError && reviewQuery.isError && agentsQuery.isError;
 
@@ -144,11 +277,14 @@ export function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
-            Good morning, {firstName}
-          </h1>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-[28px] font-semibold tracking-tight text-foreground">
+              Good morning, {firstName}
+            </h1>
+            <RoleBadge role="ADMIN" />
+          </div>
           <p className="text-sm text-muted-foreground">
-            Organizational decisions, low-confidence reviews, and pipeline health.
+            Organizational decision capture, connector health, member roster, and review queue.
           </p>
         </div>
         <Button variant="coral" onClick={() => navigate('/ask')}>
@@ -170,7 +306,16 @@ export function DashboardPage() {
         />
       )}
 
-      {/* Stat Cards */}
+      {!onboardingCompleted && !(hasConnectedSource && hasInvitedMembers && hasConfiguredPrivacy) && (
+        <SetupChecklist
+          hasConnectedSource={hasConnectedSource}
+          hasConfiguredScope={hasConfiguredScope}
+          hasInvitedMembers={hasInvitedMembers}
+          hasConfiguredPrivacy={hasConfiguredPrivacy}
+        />
+      )}
+
+      {/* Admin Stat Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card className="p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -200,32 +345,43 @@ export function DashboardPage() {
 
         <Card className="p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Open conflicts</span>
-            <AlertTriangle className="h-4 w-4 text-conflict" aria-hidden="true" />
+            <span>Members</span>
+            <Users className="h-4 w-4 text-deep-teal" aria-hidden="true" />
           </div>
-          {decisionsQuery.isLoading ? (
+          {membersQuery.isLoading ? (
             <Skeleton className="h-7 w-16" />
           ) : (
-            <p className="text-2xl font-semibold text-foreground">{conflictCount}</p>
+            <p className="text-2xl font-semibold text-foreground">
+              {membersCount || 1}
+              {pendingInvitesCount > 0 && (
+                <span className="ml-2 font-mono text-xs font-normal text-muted-foreground">
+                  +{pendingInvitesCount} invited
+                </span>
+              )}
+            </p>
           )}
         </Card>
 
         <Card className="p-4 space-y-1">
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Needs review</span>
-            <MessageSquareText className="h-4 w-4 text-needs-review" aria-hidden="true" />
+            <span>Needs review / conflicts</span>
+            <AlertTriangle className="h-4 w-4 text-conflict" aria-hidden="true" />
           </div>
-          {reviewQuery.isLoading ? (
+          {decisionsQuery.isLoading ? (
             <Skeleton className="h-7 w-16" />
           ) : (
-            <p className="text-2xl font-semibold text-foreground">{reviewItems.length}</p>
+            <p className="text-2xl font-semibold text-foreground">
+              {reviewItems.length}{' '}
+              <span className="font-mono text-xs font-normal text-muted-foreground">
+                ({conflictCount} conflict{conflictCount === 1 ? '' : 's'})
+              </span>
+            </p>
           )}
         </Card>
       </div>
 
       {/* Main 2-column desktop grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left 2 columns: Knowledge Growth Chart + Recent Decisions */}
         <div className="space-y-6 lg:col-span-2">
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -301,7 +457,6 @@ export function DashboardPage() {
           </section>
         </div>
 
-        {/* Right column: Needs review + Agent activity */}
         <div className="space-y-6">
           <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -311,7 +466,12 @@ export function DashboardPage() {
                   {reviewItems.length}
                 </Badge>
               </div>
-              <span className="text-xs text-muted-foreground">Low confidence</span>
+              <Link
+                to="/review-queue"
+                className="font-mono text-xs text-deep-teal hover:underline dark:text-[#419DA8]"
+              >
+                Open queue →
+              </Link>
             </div>
 
             {reviewQuery.isLoading ? (
@@ -380,6 +540,27 @@ export function DashboardPage() {
                 ))}
               </ol>
             )}
+          </Card>
+
+          <Card className="p-5 space-y-2.5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+              <MessageSquareText className="h-4 w-4 text-deep-teal" aria-hidden="true" />
+              <span>Admin quick links</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline">
+                <Link to="/members">Members</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/privacy">Privacy</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/identities">Identities</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link to="/audit-log">Audit Log</Link>
+              </Button>
+            </div>
           </Card>
         </div>
       </div>

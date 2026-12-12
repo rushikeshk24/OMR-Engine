@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic.config import Config
@@ -8,6 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from alembic import command
+from app.core.rate_limit import reset_in_memory_rate_limits, set_rate_limit_namespace
 from app.db.postgres import get_db
 from app.main import create_app
 from app.services.rbac import bootstrap_workspace_and_admin
@@ -41,6 +43,8 @@ def db_session(tmp_path: Path) -> Generator[Session, None, None]:
 @pytest.fixture()
 def client(db_session: Session) -> Generator[TestClient, None, None]:
     """Return a FastAPI TestClient wired to the Alembic-migrated test database."""
+    set_rate_limit_namespace(f"test-{uuid4().hex[:10]}")
+    reset_in_memory_rate_limits()
     bootstrap_workspace_and_admin(
         db_session,
         workspace_name="Acme Engineering",

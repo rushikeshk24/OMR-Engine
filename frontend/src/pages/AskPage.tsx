@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   ExternalLink,
+  Lock,
   Plus,
   Send,
   ShieldAlert,
@@ -16,6 +17,7 @@ import { orgMindApi } from '@/api/client';
 import { CitationChip } from '@/components/shared/CitationChip';
 import { ConfidenceBadge } from '@/components/shared/ConfidenceBadge';
 import { ReasoningChain } from '@/components/shared/ReasoningChain';
+import { RestrictedChip } from '@/components/shared/RestrictedChip';
 import { getSourceMeta } from '@/components/shared/SourceChip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +25,7 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { useAuthStore } from '@/store/authStore';
 import type {
   AskStageEventData,
   AskVerificationEventData,
@@ -40,6 +43,7 @@ const SUGGESTED_QUESTIONS = [
 export function AskPage() {
   const [searchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
+  const user = useAuthStore((s) => s.user);
 
   const [questionInput, setQuestionInput] = useState(initialQuery);
   const [activeQuestion, setActiveQuestion] = useState<string>('');
@@ -48,6 +52,8 @@ export function AskPage() {
   const [citations, setCitations] = useState<CitationEvent[]>([]);
   const [stages, setStages] = useState<Record<string, AskStageEventData>>({});
   const [verification, setVerification] = useState<AskVerificationEventData | null>(null);
+  const [insufficientEvidence, setInsufficientEvidence] = useState(false);
+  const [accessRequestedNotice, setAccessRequestedNotice] = useState(false);
   const [streamedIncrementally, setStreamedIncrementally] = useState<boolean>(false);
   const [confidence, setConfidence] = useState<{ score: number; label: string } | null>(null);
   const [queryId, setQueryId] = useState<string>('current-answer');
@@ -72,6 +78,8 @@ export function AskPage() {
     setCitations([]);
     setStages({});
     setVerification(null);
+    setInsufficientEvidence(false);
+    setAccessRequestedNotice(false);
     setStreamedIncrementally(false);
     setConfidence(null);
     setError(null);
@@ -87,6 +95,9 @@ export function AskPage() {
             if (evt.data.streamed_incrementally !== undefined) {
               setStreamedIncrementally(evt.data.streamed_incrementally);
             }
+            if (evt.data.insufficient_evidence !== undefined) {
+              setInsufficientEvidence(Boolean(evt.data.insufficient_evidence));
+            }
           } else if (evt.type === 'token') {
             setAnswerText((prev) => prev + evt.data);
           } else if (evt.type === 'chain') {
@@ -100,17 +111,20 @@ export function AskPage() {
             });
           } else if (evt.type === 'verification') {
             setVerification(evt.data);
-            if (evt.data.verified_answer) {
+            if (evt.data.verified_answer?.trim()) {
               setAnswerText(evt.data.verified_answer);
             }
           } else if (evt.type === 'answer') {
-            if (evt.data.verified_answer) {
+            setInsufficientEvidence(Boolean(evt.data.insufficient_evidence));
+            if (evt.data.verified_answer?.trim()) {
               setAnswerText(evt.data.verified_answer);
             }
             if (evt.data.streamed_incrementally !== undefined) {
               setStreamedIncrementally(evt.data.streamed_incrementally);
             }
-            setQueryId(evt.data.query_id);
+            if (evt.data.query_id) {
+              setQueryId(evt.data.query_id);
+            }
           } else if (evt.type === 'confidence') {
             setConfidence(evt.data);
           } else if (evt.type === 'done') {
@@ -119,7 +133,7 @@ export function AskPage() {
               setStreamedIncrementally(evt.data.streamed_incrementally);
             }
           } else if (evt.type === 'error') {
-            setError(evt.data.message);
+            setError(evt.data.message || 'Streaming error from Ask service.');
           }
         },
         controller.signal,
@@ -211,6 +225,24 @@ export function AskPage() {
     return (
       <div className="space-y-3">
         {citations.map((c) => {
+          if (
+            c.source_id === 'restricted' ||
+            c.source === 'restricted' ||
+            c.snippet === 'Restricted source'
+          ) {
+            return (
+              <article
+                id={`source-panel-card-${c.index}`}
+                key={`restricted-${c.index}`}
+                className="rounded-card border border-border bg-muted/40 p-3.5 space-y-1.5 dark:border-slate-700"
+              >
+                <RestrictedChip />
+                <p className="text-xs text-muted-foreground">
+                  Content is hidden because your account does not have access to this source.
+                </p>
+              </article>
+            );
+          }
           const meta = getSourceMeta(c.source);
           const isHighlighted = highlightedCitation === c.index;
           return (
@@ -300,6 +332,8 @@ export function AskPage() {
               setCitations([]);
               setStages({});
               setVerification(null);
+              setInsufficientEvidence(false);
+              setAccessRequestedNotice(false);
               setConfidence(null);
               setError(null);
               setQuestionInput('');
@@ -331,6 +365,48 @@ export function AskPage() {
               {error}
             </div>
           )}
+
+          {!streaming &&
+            (insufficientEvidence ||
+              answerText.trim() === 'No accessible information found.') &&
+            citations.length === 0 && (
+              <Card
+                role="status"
+                className="p-6 text-center space-y-3 border-border bg-muted/30 dark:border-slate-700"
+              >
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Lock className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="mx-auto max-w-md space-y-1">
+                  <h2 className="text-base font-semibold text-foreground">
+                    No accessible information found
+                  </h2>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    No accessible information found. Related sources may exist in{' '}
+                    {user?.workspace_name || 'your workspace'}, but your current permissions do not
+                    include them.
+                  </p>
+                </div>
+                <div className="pt-1 flex flex-col items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAccessRequestedNotice((v) => !v)}
+                  >
+                    <ShieldCheck className="h-4 w-4 text-deep-teal" aria-hidden="true" />
+                    <span>Request access from admin</span>
+                  </Button>
+                  {accessRequestedNotice && (
+                    <p className="max-w-md rounded-md border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+                      Ask your workspace Admin to add you to the relevant Slack private channel,
+                      Google Group, or Drive folder and ensure Identity Mapping matches{' '}
+                      <span className="font-mono">{user?.email || 'your company email'}</span>.
+                    </p>
+                  )}
+                </div>
+              </Card>
+            )}
 
           {(streaming || answerText || reasoningSteps.length > 0 || Object.keys(stages).length > 0) && (
             <Card className="p-6 space-y-6">

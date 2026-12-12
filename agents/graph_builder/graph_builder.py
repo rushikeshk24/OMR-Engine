@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from collections import Counter
 
+from agents.acl import normalize_acl_scope, union_acl_scopes
 from agents.graph_builder.neo4j_client import Neo4jGraphRepository
 from agents.graph_builder.schemas import (
     DecisionGraphInput,
@@ -141,6 +143,25 @@ class GraphBuilderAgent:
                 nodes_by_id[spec.id] = spec
             else:
                 merged_props = {**existing.properties, **{k: v for k, v in spec.properties.items() if v is not None}}
+                if existing.label in {"Message", "Document"} and (
+                    "visibility" in existing.properties or "visibility" in spec.properties
+                ):
+                    merged_acl = union_acl_scopes(
+                        {
+                            "visibility": existing.properties.get("visibility", "org"),
+                            "person_ids": existing.properties.get("person_ids", []),
+                            "group_ids": existing.properties.get("group_ids", []),
+                        },
+                        {
+                            "visibility": spec.properties.get("visibility", "org"),
+                            "person_ids": spec.properties.get("person_ids", []),
+                            "group_ids": spec.properties.get("group_ids", []),
+                        },
+                    )
+                    merged_props["visibility"] = merged_acl["visibility"]
+                    merged_props["person_ids"] = list(merged_acl["person_ids"])
+                    merged_props["group_ids"] = list(merged_acl["group_ids"])
+                    merged_props["access_scope_json"] = json.dumps(merged_acl)
                 nodes_by_id[spec.id] = GraphNodeSpec(
                     id=spec.id,
                     label=spec.label,
@@ -312,7 +333,7 @@ class GraphBuilderAgent:
                     )
                 )
 
-            # Supporting Evidence -> Message / Document nodes (provenance only, zero raw text)
+            # Supporting Evidence -> Message / Document nodes (provenance + ACL, zero raw text)
             for ev in dec.evidence:
                 src = str(ev.get("source") or "").strip().lower()
                 src_id = str(ev.get("source_id") or "").strip()
@@ -320,6 +341,7 @@ class GraphBuilderAgent:
                     continue
                 ev_label = "Document" if src in {"drive", "docs", "doc"} else "Message"
                 ev_node_id = make_node_id(workspace_id, ev_label, f"{src}:{src_id}")
+                ev_acl = normalize_acl_scope(ev.get("access_scope"))
                 _put_node(
                     GraphNodeSpec(
                         id=ev_node_id,
@@ -332,6 +354,10 @@ class GraphBuilderAgent:
                             "channel_or_subject": ev.get("channel_or_subject"),
                             "url": ev.get("url"),
                             "timestamp": ev.get("timestamp"),
+                            "visibility": ev_acl["visibility"],
+                            "person_ids": list(ev_acl["person_ids"]),
+                            "group_ids": list(ev_acl["group_ids"]),
+                            "access_scope_json": json.dumps(ev_acl),
                         },
                     )
                 )

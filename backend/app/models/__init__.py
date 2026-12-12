@@ -1,8 +1,15 @@
 from app.models.decision import Decision, DecisionCandidate, DecisionLink, ReviewQueueItem
 from app.models.governance import AuditLog, Feedback, QueryLog
-from app.models.ingestion import ClassificationResult, CleanItem, Connection, RawItem, SyncState
+from app.models.ingestion import (
+    ClassificationResult,
+    CleanItem,
+    Connection,
+    RawItem,
+    SyncState,
+    WebhookEvent,
+)
 from app.models.pipeline import PipelineCheckpoint, PipelineRun
-from app.models.workspace import Role, User, Workspace
+from app.models.workspace import Invitation, Membership, PersonIdentity, Role, User, Workspace
 
 __all__ = [
     "AuditLog",
@@ -13,6 +20,9 @@ __all__ = [
     "DecisionCandidate",
     "DecisionLink",
     "Feedback",
+    "Invitation",
+    "Membership",
+    "PersonIdentity",
     "PipelineCheckpoint",
     "PipelineRun",
     "QueryLog",
@@ -21,5 +31,6 @@ __all__ = [
     "Role",
     "SyncState",
     "User",
+    "WebhookEvent",
     "Workspace",
 ]

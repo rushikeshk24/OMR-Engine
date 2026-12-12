@@ -1,20 +1,13 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  Check,
-  ExternalLink,
-  Flag,
-  Network,
-  Pencil,
-  X,
-} from 'lucide-react';
+import { Lock, ExternalLink, Flag, ArrowLeft, Check, Network, Pencil, X } from 'lucide-react';
 import { orgMindApi } from '@/api/client';
 import { ConfidenceBadge } from '@/components/shared/ConfidenceBadge';
 import { DecisionStatusBadge } from '@/components/shared/DecisionCard';
 import { ApiErrorState } from '@/components/shared/EmptyState';
 import { ReasoningChain } from '@/components/shared/ReasoningChain';
+import { RestrictedChip } from '@/components/shared/RestrictedChip';
 import { SourceChip } from '@/components/shared/SourceChip';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuthStore } from '@/store/authStore';
+import { isRestrictedEvidence } from '@/types/orgmind';
 
 export function DecisionDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -291,49 +285,64 @@ export function DecisionDetailPage() {
           {(decision.evidence ?? []).length === 0 ? (
             <Card className="p-6 text-sm text-muted-foreground">No evidence spans linked.</Card>
           ) : (
-            decision.evidence.map((ev, idx) => (
-              <Card key={`${ev.source_id}-${idx}`} className="p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <SourceChip source={ev.source} />
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {ev.channel_or_subject || ev.source_id}
-                    </span>
-                  </div>
-                  {ev.timestamp && (
-                    <span className="font-mono text-xs text-muted-foreground">{ev.timestamp}</span>
-                  )}
-                </div>
-                {ev.snippet && (
-                  <p className="text-sm text-foreground leading-relaxed">“{ev.snippet}”</p>
-                )}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">
-                    {ev.author || 'Source participant'}
-                    {ev.span ? ` · span [${ev.span[0]}, ${ev.span[1]}]` : ''}
+            decision.evidence.map((ev, idx) =>
+              isRestrictedEvidence(ev) ? (
+                <Card
+                  key={`restricted-${idx}`}
+                  className="p-4 flex flex-wrap items-center justify-between gap-2 bg-muted/40 dark:bg-slate-800/40"
+                >
+                  <RestrictedChip label={ev.label || 'Restricted source'} />
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    Source content is hidden under workspace access controls.
                   </span>
-                  <div className="flex items-center gap-3">
-                    <Link
-                      to={`/inspector?decision_id=${encodeURIComponent(decision.id)}&source_id=${encodeURIComponent(ev.source_id)}`}
-                      className="font-medium text-deep-teal hover:underline dark:text-[#419DA8]"
-                    >
-                      Open in Source Inspector
-                    </Link>
-                    {ev.url && (
-                      <a
-                        href={ev.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
-                      >
-                        <span>Original</span>
-                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                      </a>
+                </Card>
+              ) : (
+                <Card key={`${ev.source_id}-${idx}`} className="p-4 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <SourceChip source={ev.source} />
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {ev.channel_or_subject || ev.source_id}
+                      </span>
+                    </div>
+                    {ev.timestamp && (
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {ev.timestamp}
+                      </span>
                     )}
                   </div>
-                </div>
-              </Card>
-            ))
+                  {ev.snippet && (
+                    <p className="text-sm text-foreground leading-relaxed">“{ev.snippet}”</p>
+                  )}
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">
+                      {ev.author || 'Source participant'}
+                      {ev.span ? ` · span [${ev.span[0]}, ${ev.span[1]}]` : ''}
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <Link
+                        to={`/inspector?decision_id=${encodeURIComponent(decision.id)}&source_id=${encodeURIComponent(ev.source_id)}`}
+                        className="font-medium text-deep-teal hover:underline dark:text-[#419DA8]"
+                      >
+                        Open in Source Inspector
+                      </Link>
+                      {ev.url && (
+                        <a
+                          href={ev.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                        >
+                          <span>Original</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              ),
+            )
           )}
         </TabsContent>
 

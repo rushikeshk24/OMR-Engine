@@ -12,12 +12,13 @@ from app.schemas.graph import (
     GraphRelationshipResponse,
     GraphStatsResponse,
 )
+from app.security.acl import resolve_user_acl
 from app.services.graph_builder_service import (
     GraphBuilderPersistenceError,
     GraphBuilderService,
     GraphNotFoundError,
 )
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.graph import build_workspace_graph_task
 
 router = APIRouter(prefix="/graph", tags=["graph"])
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/graph", tags=["graph"])
 @router.post("/build", response_model=GraphBuildSummaryResponse)
 def build_graph(
     payload: GraphBuildRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> GraphBuildSummaryResponse:
     """Build or refresh the Neo4j knowledge graph synchronously for the workspace."""
@@ -54,7 +55,7 @@ def build_graph(
 )
 def build_graph_async(
     payload: GraphBuildRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncGraphBuildResponse:
     """Enqueue Neo4j graph-building task onto Celery/Redis."""
     req = payload or GraphBuildRequest()
@@ -78,8 +79,10 @@ def list_graph_nodes(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> list[GraphNodeResponse]:
     """List workspace-isolated Neo4j graph nodes."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         rows = GraphBuilderService.list_nodes(
             workspace_id=current_user.workspace_id,
@@ -87,6 +90,7 @@ def list_graph_nodes(
             q=q,
             limit=limit,
             offset=offset,
+            user_acl=user_acl,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -104,8 +108,10 @@ def list_graph_relationships(
     limit: int = Query(default=200, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> list[GraphRelationshipResponse]:
     """List workspace-isolated Neo4j graph relationships."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         rows = GraphBuilderService.list_relationships(
             workspace_id=current_user.workspace_id,
@@ -113,6 +119,7 @@ def list_graph_relationships(
             decision_id=decision_id,
             limit=limit,
             offset=offset,
+            user_acl=user_acl,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -127,12 +134,15 @@ def list_graph_relationships(
 def get_decision_graph(
     decision_id: str,
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> DecisionSubgraphResponse:
     """Fetch the Decision node and immediate neighborhood isolated to the user's workspace."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         data = GraphBuilderService.get_decision_subgraph(
             workspace_id=current_user.workspace_id,
             decision_id=decision_id,
+            user_acl=user_acl,
         )
     except GraphNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -150,10 +160,15 @@ def get_decision_graph(
 @router.get("/stats", response_model=GraphStatsResponse)
 def get_graph_stats(
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> GraphStatsResponse:
     """Return workspace-scoped Neo4j node and relationship counts."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
-        data = GraphBuilderService.get_stats(workspace_id=current_user.workspace_id)
+        data = GraphBuilderService.get_stats(
+            workspace_id=current_user.workspace_id,
+            user_acl=user_acl,
+        )
     except GraphBuilderPersistenceError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)

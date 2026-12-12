@@ -30,10 +30,11 @@ def create_access_token(
     *,
     workspace_id: str,
     role: str,
+    token_version: int = 1,
     expires_delta: timedelta | None = None,
     extra_claims: dict[str, Any] | None = None,
 ) -> str:
-    """Create a signed JWT access token containing user id, workspace_id, and role."""
+    """Create a signed JWT access token containing user id, workspace_id, role, and version."""
     settings = get_settings()
     now = datetime.now(UTC)
     expire = now + (
@@ -45,12 +46,18 @@ def create_access_token(
         "sub": subject,
         "workspace_id": workspace_id,
         "role": role,
+        "token_version": token_version,
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
     if extra_claims:
         payload.update(extra_claims)
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def hash_invite_token(raw_token: str) -> str:
+    """Return deterministic SHA-256 hex digest of an invitation token for storage."""
+    return hashlib.sha256(raw_token.strip().encode("utf-8")).hexdigest()
 
 
 def decode_access_token(token: str) -> dict[str, Any]:

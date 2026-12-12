@@ -259,19 +259,106 @@ _SYNTHETIC_TEMPLATES: list[dict[str, Any]] = [
 ]
 
 
-def generate_synthetic_items(count: int = 12, seed: int = 42) -> list[dict[str, Any]]:
+_RESTRICTED_TEMPLATES: list[dict[str, Any]] = [
+    {
+        "source": "slack",
+        "source_id": "C04EXEC/1774001000.000100",
+        "author": "Elena Rostova",
+        "channel_or_subject": "#exec-compensation",
+        "url": "https://acmecorp.slack.com/archives/C04EXEC/p1774001000000100",
+        "access_scope": ["channel_id:C04EXEC"],
+        "acl_scope": {"visibility": "restricted", "person_ids": [], "group_ids": []},
+        "source_timestamp": "2026-03-30T10:00:00Z",
+        "raw_text": (
+            "[10:00] Elena Rostova: Decision for Q3 Executive Bonus Pool: Cap executive "
+            "discretionary multiplier at 1.25x instead of 1.5x to preserve engineering hiring budget."
+        ),
+        "source_metadata": {
+            "channel_id": "C04EXEC",
+            "channel": "#exec-compensation",
+            "is_private": True,
+            "channel_members": ["U_ELENA", "U_DAVID"],
+            "member_emails": {
+                "U_ELENA": "elena@acmecorp.com",
+                "U_DAVID": "david@acmecorp.com",
+            },
+            "decision_topic": "compensation",
+        },
+    },
+    {
+        "source": "gmail",
+        "source_id": "gmail_msg_20260331_ma_restricted",
+        "author": "Elena Rostova <elena@acmecorp.com>",
+        "channel_or_subject": "Confidential: Term Sheet Counter-Offer for Vendor Z Acquisition",
+        "url": "https://mail.google.com/mail/u/0/#inbox/gmail_msg_20260331_ma_restricted",
+        "access_scope": ["email:elena@acmecorp.com", "email:david@acmecorp.com"],
+        "source_timestamp": "2026-03-31T15:20:00Z",
+        "raw_text": (
+            "From: Elena Rostova <elena@acmecorp.com>\n"
+            "To: David Chen <david@acmecorp.com>\n"
+            "Date: 2026-03-31\n\n"
+            "Decision: We approved a capped $4.2M earn-out counter-offer for Vendor Z and rejected "
+            "an all-cash $5.5M buyout due to Q4 runway preservation."
+        ),
+        "source_metadata": {
+            "from_email": "elena@acmecorp.com",
+            "to_emails": ["david@acmecorp.com"],
+            "cc_emails": [],
+            "participants": ["elena@acmecorp.com", "david@acmecorp.com"],
+            "labels": ["Confidential"],
+            "decision_topic": "corp_dev",
+        },
+    },
+    {
+        "source": "drive",
+        "source_id": "drive_restricted_soc2_audit_2026",
+        "author": "Elena Rostova",
+        "channel_or_subject": "Restricted: SOC 2 Penetration Test Remediation Exceptions",
+        "url": "https://drive.google.com/file/d/drive_restricted_soc2_audit_2026/view",
+        "access_scope": ["email:elena@acmecorp.com", "group:sec-ops@acmecorp.com"],
+        "source_timestamp": "2026-04-01T11:00:00Z",
+        "raw_text": (
+            "Decision: Grant a 30-day risk exception for legacy webhook v1 rotation while enforcing "
+            "Ed25519 signature validation on all tier-1 payment endpoints. Immediate hard shutoff was rejected."
+        ),
+        "source_metadata": {
+            "permissions": [
+                {"type": "user", "emailAddress": "elena@acmecorp.com", "id": "g-elena"},
+                {"type": "group", "emailAddress": "sec-ops@acmecorp.com", "id": "sec-ops@acmecorp.com"},
+            ],
+            "decision_topic": "security",
+        },
+    },
+]
+
+
+def generate_synthetic_items(
+    count: int = 12,
+    seed: int = 42,
+    *,
+    include_restricted: bool = False,
+) -> list[dict[str, Any]]:
     """Generate `count` normalized synthetic source records ready for Collector ingestion."""
     if count < 1:
         raise ValueError("count must be >= 1")
 
+    pool = list(_SYNTHETIC_TEMPLATES)
+    if include_restricted:
+        pool.extend(_RESTRICTED_TEMPLATES)
+
     rng = random.Random(seed)
-    indices = list(range(len(_SYNTHETIC_TEMPLATES)))
+    indices = list(range(len(pool)))
     rng.shuffle(indices)
+
+    if include_restricted and count >= 2:
+        restricted_start = len(_SYNTHETIC_TEMPLATES)
+        if not any(idx >= restricted_start for idx in indices[:count]):
+            indices[count - 1] = restricted_start
 
     items: list[dict[str, Any]] = []
     for i in range(count):
-        base = _SYNTHETIC_TEMPLATES[indices[i % len(indices)]]
-        cycle = i // len(_SYNTHETIC_TEMPLATES)
+        base = pool[indices[i % len(pool)]]
+        cycle = i // len(pool)
 
         item = {
             "source": base["source"],
@@ -280,6 +367,9 @@ def generate_synthetic_items(count: int = 12, seed: int = 42) -> list[dict[str, 
             "channel_or_subject": base["channel_or_subject"],
             "url": base["url"],
             "access_scope": list(base["access_scope"]),
+            "acl_scope": dict(
+                base.get("acl_scope") or {"visibility": "org", "person_ids": [], "group_ids": []}
+            ),
             "source_timestamp": base["source_timestamp"],
             "raw_text": (
                 base["raw_text"]

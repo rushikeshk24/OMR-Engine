@@ -327,7 +327,19 @@ def test_impact_api_rbac_acl_isolation_audit_and_neo4j_outage(
     # 1. Unauthenticated -> 401
     assert client.post("/impact", json={"entity_id": "dec-1", "depth": 2}).status_code == 401
 
-    # 2. Admin receives full report including restricted doc ref + AuditLog row
+    # 2. Admin is NOT a super-reader: non-participant Admin CANNOT see restricted drv-imp-secret
+    resp_admin_non_part = client.post("/impact", headers=h_a, json={"entity_id": "dec-1", "depth": 2})
+    assert resp_admin_non_part.status_code == 200, resp_admin_non_part.text
+    body_non = resp_admin_non_part.json()
+    assert body_non["entity_id"] == "dec-1"
+    assert all(d["id"] != "doc-priv" for d in body_non["affected_documents"])
+    assert all(r["source_id"] != "drv-imp-secret" for r in body_non["supporting_references"])
+
+    # When Admin IS a participant in drv-imp-secret, full report includes restricted doc ref + High risk
+    admin_id = client.get("/auth/me", headers=h_a).json()["id"]
+    cln_priv.acl_scope = {"visibility": "restricted", "person_ids": [admin_id], "group_ids": []}
+    db_session.commit()
+
     resp_admin = client.post("/impact", headers=h_a, json={"entity_id": "dec-1", "depth": 2})
     assert resp_admin.status_code == 200, resp_admin.text
     body_a = resp_admin.json()
@@ -344,8 +356,8 @@ def test_impact_api_rbac_acl_isolation_audit_and_neo4j_outage(
             )
         ).all()
     )
-    assert len(audits) == 1
-    assert audits[0].details["risk_level"] == "High"
+    assert len(audits) == 2
+    assert audits[-1].details["risk_level"] == "High"
 
     # 3. Non-admin Viewer without exec-only grant CANNOT see restricted drv-imp-secret!
     client.post(

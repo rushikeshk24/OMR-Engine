@@ -1,5 +1,6 @@
-import { Cable, AlertCircle, RefreshCw } from 'lucide-react';
+import { Cable, AlertCircle, Lock, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ApiError } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
@@ -49,21 +50,30 @@ export function ApiErrorState({
   error,
   onRetry,
 }: ApiErrorStateProps) {
+  const isForbidden = error instanceof ApiError && error.status === 403;
+  const effectiveTitle = isForbidden ? 'Access restricted (403)' : title;
   const message =
     error instanceof Error
       ? error.message
       : 'Check that the FastAPI backend is running and accessible.';
 
   return (
-    <Card className="flex flex-col items-start justify-between gap-3 border-conflict/30 bg-conflict-tint/40 p-5 sm:flex-row sm:items-center dark:bg-conflict/10">
+    <Card
+      role="alert"
+      className="flex flex-col items-start justify-between gap-3 border-conflict/30 bg-conflict-tint/40 p-5 sm:flex-row sm:items-center dark:bg-conflict/10"
+    >
       <div className="flex items-start gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-conflict" aria-hidden="true" />
+        {isForbidden ? (
+          <Lock className="mt-0.5 h-5 w-5 shrink-0 text-conflict" aria-hidden="true" />
+        ) : (
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-conflict" aria-hidden="true" />
+        )}
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+          <h3 className="text-sm font-semibold text-foreground">{effectiveTitle}</h3>
           <p className="text-xs text-muted-foreground">{message}</p>
         </div>
       </div>
-      {onRetry && (
+      {onRetry && !isForbidden && (
         <Button type="button" size="sm" variant="outline" onClick={onRetry}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Retry</span>

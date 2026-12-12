@@ -1,4 +1,6 @@
 export type UserRole = 'Admin' | 'Editor' | 'Viewer';
+export type OrgRole = 'ADMIN' | 'EMPLOYEE';
+export type MembershipStatus = 'active' | 'deactivated';
 
 export type RbacCapability =
   | 'ask_and_inspect'
@@ -12,6 +14,8 @@ export interface User {
   name: string;
   email: string;
   role: UserRole;
+  org_role?: OrgRole | null;
+  membership_status?: MembershipStatus | null;
   workspace_id: string;
   workspace_name?: string | null;
   avatar_initials?: string;
@@ -83,14 +87,66 @@ export interface SourceConnector {
   workspace_id?: string;
   type: SourceType | string;
   name: string;
+  owner_type?: string;
+  connected_by?: string | null;
+  auth_mode?: 'bot_token' | 'org_delegated' | 'admin_oauth' | string;
   status: 'connected' | 'disconnected' | 'syncing' | 'error' | string;
   scope_summary?: string | null;
+  scope?: Record<string, unknown>;
   last_sync?: string | null;
+  last_sync_at?: string | null;
   items_ingested: number;
   channels_or_labels?: string[];
   excluded_channels_or_labels?: string[];
   has_credentials?: boolean;
   sync_state?: SyncStateSummary | null;
+}
+
+export interface SourceScopeUpdatePayload {
+  channel_ids?: string[];
+  exclude_private?: boolean;
+  users?: string[];
+  groups?: string[];
+  gmail_labels?: string[];
+  drive_folders?: string[];
+  include_meet_transcripts?: boolean;
+  excluded_channels_or_labels?: string[];
+}
+
+export interface SlackChannelRecord {
+  id: string;
+  name: string;
+  is_private: boolean;
+  num_members: number;
+  topic: string;
+}
+
+export interface GoogleOrgConnectPayload {
+  auth_mode: 'org_delegated' | 'admin_oauth';
+  service_account_json?: Record<string, unknown> | string | null;
+  use_env_credentials?: boolean;
+  delegated_admin_email?: string | null;
+  services?: Array<'gmail' | 'drive' | 'meet'>;
+  scope?: SourceScopeUpdatePayload;
+  redirect_uri?: string;
+}
+
+export interface GoogleOrgConnectResponse {
+  status: string;
+  auth_mode: string;
+  authorization_url?: string | null;
+  state?: string | null;
+  message?: string | null;
+  source: SourceConnector;
+  sources: SourceConnector[];
+}
+
+export interface SourceDisconnectResponse {
+  status: string;
+  source_id: string;
+  raw_items_deleted: number;
+  clean_items_deleted: number;
+  message: string;
 }
 
 export interface TranscriptUploadResponse {
@@ -185,6 +241,22 @@ export interface EvidenceItem {
   }>;
 }
 
+export interface RestrictedEvidenceItem {
+  restricted: true;
+  label?: string;
+}
+
+export type DecisionEvidenceEntry = EvidenceItem | RestrictedEvidenceItem;
+
+export function isRestrictedEvidence(entry: unknown): entry is RestrictedEvidenceItem {
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    'restricted' in entry &&
+    Boolean((entry as { restricted?: unknown }).restricted)
+  );
+}
+
 export interface OptionConsidered {
   name: string;
   selected?: boolean;
@@ -222,7 +294,7 @@ export interface Decision {
   confidence: number;
   tags?: string[];
   team?: string;
-  evidence: EvidenceItem[];
+  evidence: DecisionEvidenceEntry[];
   dependencies?: DecisionDependency[];
   history?: DecisionHistoryEntry[];
   cluster_key?: string | null;
@@ -564,5 +636,124 @@ export interface PipelineRunRecord {
   errors: Array<Record<string, unknown>>;
   started_at?: string | null;
   completed_at?: string | null;
+  created_at: string;
+}
+
+export interface MemberSummary {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  name: string;
+  email: string;
+  role: OrgRole;
+  legacy_role: string;
+  status: MembershipStatus;
+  token_version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InvitationSummary {
+  id: string;
+  workspace_id: string;
+  email: string;
+  role: OrgRole;
+  status: 'pending' | 'accepted' | 'expired';
+  expires_at: string;
+  accepted_at?: string | null;
+  created_at: string;
+}
+
+export interface SignupOrgPayload {
+  org_name: string;
+  domain: string;
+  admin_name: string;
+  admin_email: string;
+  admin_password: string;
+}
+
+export interface SignupOrgResponse {
+  access_token: string;
+  token_type: string;
+  workspace: WorkspaceRecord;
+  user: User;
+  membership: MemberSummary;
+}
+
+export interface MembersListResponse {
+  members: MemberSummary[];
+  invitations: InvitationSummary[];
+}
+
+export interface MembersInvitePayload {
+  invites?: Array<{ email: string; role: OrgRole }>;
+  emails?: string[];
+  role?: OrgRole;
+}
+
+export interface MembersInviteResponse {
+  invited_count: number;
+  skipped_emails: string[];
+  invitations: InvitationSummary[];
+}
+
+export interface MemberPatchPayload {
+  role?: OrgRole;
+  status?: MembershipStatus;
+  action?: 'deactivate' | 'reactivate';
+}
+
+export interface AcceptInvitePayload {
+  name: string;
+  password?: string;
+  sso_provider?: string;
+  sso_subject?: string;
+}
+
+export interface AcceptInviteResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+  membership: MemberSummary;
+  workspace_name: string;
+}
+
+export interface PersonIdentityRecord {
+  id: string;
+  workspace_id: string;
+  person_id: string;
+  provider: string;
+  external_id: string;
+  email?: string | null;
+  display_name?: string | null;
+  status: 'matched' | 'external';
+  created_at: string;
+}
+
+export interface IdentitiesListResponse {
+  total: number;
+  matched: PersonIdentityRecord[];
+  unmatched: PersonIdentityRecord[];
+  items: PersonIdentityRecord[];
+}
+
+export interface IdentityLinkPayload {
+  identity_id: string;
+  target_user_id?: string;
+  target_person_id?: string;
+  email?: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  workspace_id: string;
+  actor_user_id?: string | null;
+  actor_name?: string | null;
+  actor_email?: string | null;
+  action: string;
+  resource_type: string;
+  resource_id?: string | null;
+  details: Record<string, unknown>;
+  ip_address?: string | null;
   created_at: string;
 }

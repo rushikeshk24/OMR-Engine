@@ -1,0 +1,483 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Identity Mapping — OrgMind</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'teal-brand': '#0E7C86',
+        'coral-cta': '#FF4D6D',
+        'canvas-bg': '#F4F7FB',
+        'text-primary': '#1E293B',
+        'text-muted': '#64748B',
+        'status-verified': '#16A34A',
+        'status-review': '#F59E0B',
+        'status-conflict': '#DC2626',
+        'source-slack': '#611F69',
+        'source-gmail': '#EA4335',
+        'source-drive': '#1A73E8',
+        'source-meet': '#F97316',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DDFBFF',
+        'light-on-primary-container': '#00363B',
+        'light-secondary': '#B60E3D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFECED',
+        'light-on-secondary-container': '#67001E',
+        'light-tertiary': '#85481B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEDE4',
+        'light-on-tertiary-container': '#512400',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#F4F7FB',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#EEF2F7',
+        'light-surface-container-high': '#E5E8EC',
+        'light-surface-container-highest': '#DCE1E7',
+        'light-on-surface': '#1E293B',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#5B697E',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#7CD4DF',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#7CD4DF',
+        'dark-on-primary': '#00363B',
+        'dark-primary-container': '#0E7C86',
+        'dark-on-primary-container': '#DDFBFF',
+        'dark-secondary': '#FFB2B8',
+        'dark-on-secondary': '#67001E',
+        'dark-secondary-container': '#AC0037',
+        'dark-on-secondary-container': '#FFB7BC',
+        'dark-tertiary': '#FFB688',
+        'dark-on-tertiary': '#512400',
+        'dark-tertiary-container': '#A26031',
+        'dark-on-tertiary-container': '#FFF3EE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101417',
+        'dark-on-background': '#E2E8F0',
+        'dark-surface': '#101417',
+        'dark-surface-dim': '#0B0F12',
+        'dark-surface-bright': '#262A2E',
+        'dark-surface-container-lowest': '#0B0F12',
+        'dark-surface-container-low': '#181C1F',
+        'dark-surface-container': '#1C2023',
+        'dark-surface-container-high': '#262A2E',
+        'dark-surface-container-highest': '#313538',
+        'dark-on-surface': '#E2E8F0',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#9FACBF',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#E2E8F0',
+        'dark-inverse-on-surface': '#1E293B',
+        'dark-inverse-primary': '#0E7C86',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-light-scrim/40 hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Left Sidebar (Admin App Shell) -->
+    <aside id="app-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 shrink-0 min-h-[1024px] bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant flex flex-col justify-between p-4 transform -translate-x-full lg:translate-x-0 transition-transform duration-surface-enter ease-surface-enter" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <div class="flex items-center justify-between gap-2 px-2 py-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center shadow-sm">
+              <svg class="w-4 h-4 text-light-on-primary dark:text-dark-on-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="6" cy="6" r="2.5" fill="currentColor" stroke="none"></circle>
+                <circle cx="18" cy="7" r="2.5" fill="currentColor" stroke="none"></circle>
+                <circle cx="12" cy="18" r="2.5" fill="currentColor" stroke="none"></circle>
+                <path d="M8 7l8 0M7.2 8.2l3.8 7.6M16.8 9.2l-3.8 6.6" stroke-linecap="round"></path>
+              </svg>
+            </div>
+            <div class="flex flex-col">
+              <span class="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">OrgMind</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Acme Robotics</span>
+            </div>
+          </div>
+          <button id="close-sidebar" type="button" aria-label="Close navigation" class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <nav aria-label="Primary navigation" class="flex flex-col gap-6">
+          <div class="flex flex-col gap-1">
+            <a href="../admin-home/AdminHome.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+              <span data-design-text-token="label-lg">Home</span>
+            </a>
+            <a href="../ask/Ask.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">forum</span>
+              <span data-design-text-token="label-lg">Ask</span>
+            </a>
+            <a href="../decisions/Decisions.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">fact_check</span>
+              <span data-design-text-token="label-lg">Decisions</span>
+            </a>
+            <a href="../knowledge-graph/KnowledgeGraph.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">hub</span>
+              <span data-design-text-token="label-lg">Knowledge Graph</span>
+            </a>
+            <a href="../impact-analysis/ImpactAnalysis.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">analytics</span>
+              <span data-design-text-token="label-lg">Impact Analysis</span>
+            </a>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <span class="px-3 pb-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Admin</span>
+            <a href="../sources/Sources.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">cable</span>
+              <span data-design-text-token="label-lg">Sources</span>
+            </a>
+            <a href="../members/Members.html" aria-current="page" class="flex items-center gap-3 px-3 py-2 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">group</span>
+              <span data-design-text-token="label-lg">Members</span>
+            </a>
+            <a href="../agents/Agents.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">smart_toy</span>
+              <span data-design-text-token="label-lg">Agents</span>
+            </a>
+            <a href="../review-queue/ReviewQueue.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">rule</span>
+              <span data-design-text-token="label-lg">Review Queue</span>
+            </a>
+            <a href="../privacy-retention/PrivacyRetention.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">shield</span>
+              <span data-design-text-token="label-lg">Privacy &amp; Retention</span>
+            </a>
+            <a href="../audit-log/AuditLog.html" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-lg transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+              <span data-design-text-token="label-lg">Audit Log</span>
+            </a>
+          </div>
+        </nav>
+      </div>
+
+      <div class="pt-4 border-t border-light-outline-variant dark:border-dark-outline-variant px-2">
+        <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">v2.4 · Acme Workspace</span>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 min-w-0 flex flex-col">
+
+      <!-- Top Bar -->
+      <header class="h-16 shrink-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 flex-1 max-w-xl">
+          <button id="open-sidebar" type="button" aria-label="Open navigation" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">menu</span>
+          </button>
+
+          <label class="relative flex items-center w-full">
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+            <input type="search" placeholder="Ask or search decisions, reasoning, or sources..." aria-label="Global search" class="w-full pl-9 pr-12 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary">
+            <span class="hidden sm:inline-flex absolute right-2.5 px-1.5 py-0.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-xs">⌘K</span>
+          </label>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+            <span id="theme-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+          </button>
+
+          <div class="flex items-center gap-2.5 pl-2 border-l border-light-outline-variant dark:border-dark-outline-variant">
+            <div class="w-8 h-8 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-md flex items-center justify-center" data-design-text-token="label-md">
+              AP
+            </div>
+            <span class="hidden sm:inline font-label text-label-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-lg">Ankit</span>
+            <span data-component-id="chip-role-admin" data-component-type="chip" data-component-variant="role-admin" class="inline-flex items-center px-2 py-0.5 rounded-full border border-coral-cta text-light-secondary dark:text-dark-secondary font-label text-label-sm" data-design-text-token="label-sm">
+              Admin
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace -->
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 flex flex-col gap-6 max-w-7xl w-full mx-auto">
+
+        <!-- Page Header -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Identity mapping</h1>
+            <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+              Match employee identities across Slack, Google Workspace, and Meet so ACLs and citations stay accurate.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-md" data-design-text-token="label-md">
+              <span class="w-2 h-2 rounded-full bg-status-review" aria-hidden="true"></span>
+              2 unmatched
+            </span>
+          </div>
+        </div>
+
+        <!-- Identity Mapping Table -->
+        <section class="rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_4px_20px_rgba(15,23,42,0.04)] overflow-hidden">
+          <div class="overflow-x-auto pb-4">
+            <table class="w-full min-w-[820px] text-left border-collapse">
+              <thead>
+                <tr class="border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Name</th>
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Company email</th>
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Slack account</th>
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Google account</th>
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Meet name</th>
+                  <th class="px-5 py-3 font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Match status</th>
+                  <th class="px-5 py-3 text-right font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="label-md">Action</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-light-outline-variant dark:divide-dark-outline-variant">
+                <tr>
+                  <td class="px-5 py-3.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-sm">Ankit Patel</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">ankit@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">@ankit.patel</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">ankit@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 text-body-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="body-sm">Ankit Patel</td>
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+                      <span class="w-1.5 h-1.5 rounded-full bg-status-verified" aria-hidden="true"></span>
+                      Matched
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <span class="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-xs">Auto-linked</span>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px-5 py-3.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-sm">Maya Lin</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">maya@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">@maya.lin</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">maya@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 text-body-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="body-sm">Maya Lin (Eng)</td>
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+                      <span class="w-1.5 h-1.5 rounded-full bg-status-verified" aria-hidden="true"></span>
+                      Matched
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <span class="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-xs">Auto-linked</span>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px-5 py-3.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-sm">David Kim</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">david@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">@dkim</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">— Not matched</td>
+                  <td class="px-5 py-3.5 text-body-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="body-sm">Dave K.</td>
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="status-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm" data-design-text-token="label-sm">
+                      <span class="w-1.5 h-1.5 rounded-full bg-status-review" aria-hidden="true"></span>
+                      Unmatched
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <button type="button" class="link-btn px-3 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-95">
+                      <span data-design-text-token="label-sm">Link manually</span>
+                    </button>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px-5 py-3.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-sm">Priya Nair</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">priya@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">@priya.n</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">priya@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 text-body-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="body-sm">Priya Nair</td>
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm" data-design-text-token="label-sm">
+                      <span class="w-1.5 h-1.5 rounded-full bg-status-verified" aria-hidden="true"></span>
+                      Matched
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <span class="font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-xs">Auto-linked</span>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px-5 py-3.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-sm">Elena Rostova</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">elena@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="mono-xs">— Not matched</td>
+                  <td class="px-5 py-3.5 font-mono text-mono-xs text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="mono-xs">elena@acmerobotics.com</td>
+                  <td class="px-5 py-3.5 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap" data-design-text-token="body-sm">E. Rostova</td>
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="status-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container font-label text-label-sm" data-design-text-token="label-sm">
+                      <span class="w-1.5 h-1.5 rounded-full bg-status-review" aria-hidden="true"></span>
+                      Unmatched
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <button type="button" class="link-btn px-3 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm hover:opacity-95">
+                      <span data-design-text-token="label-sm">Link manually</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      if (themeBtn && themeIcon) {
+        themeBtn.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        });
+      }
+
+      var sidebar = document.getElementById('app-sidebar');
+      var backdrop = document.getElementById('sidebar-backdrop');
+      var openBtn = document.getElementById('open-sidebar');
+      var closeBtn = document.getElementById('close-sidebar');
+
+      function toggleDrawer(open) {
+        if (!sidebar || !backdrop) return;
+        if (open) {
+          sidebar.classList.remove('-translate-x-full');
+          backdrop.classList.remove('hidden');
+        } else {
+          sidebar.classList.add('-translate-x-full');
+          backdrop.classList.add('hidden');
+        }
+      }
+
+      if (openBtn) openBtn.addEventListener('click', function () { toggleDrawer(true); });
+      if (closeBtn) closeBtn.addEventListener('click', function () { toggleDrawer(false); });
+      if (backdrop) backdrop.addEventListener('click', function () { toggleDrawer(false); });
+
+      document.querySelectorAll('.link-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var row = btn.closest('tr');
+          var badge = row ? row.querySelector('.status-badge') : null;
+          if (badge) {
+            badge.className = 'status-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-status-verified" aria-hidden="true"></span>Matched';
+          }
+          btn.replaceWith(Object.assign(document.createElement('span'), {
+            className: 'font-mono text-mono-xs text-light-on-surface-variant dark:text-dark-on-surface-variant',
+            textContent: 'Linked manually'
+          }));
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

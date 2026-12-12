@@ -37,6 +37,7 @@ def _ensure_agents_importable() -> None:
 
 _ensure_agents_importable()
 
+from agents.acl import normalize_acl_scope  # noqa: E402
 from agents.embedder import (  # noqa: E402
     BaseEmbeddingProvider,
     ChromaVectorRepository,
@@ -211,6 +212,7 @@ class EmbedderService:
                 url=r.url,
                 source_timestamp=r.source_timestamp.isoformat() if r.source_timestamp else None,
                 access_scope=list(r.access_scope or []),
+                acl_scope=normalize_acl_scope(r.acl_scope, fallback_tags=r.access_scope),
                 offset_map=list(r.offset_map or []),
                 decision_ids=dec_map.get(r.id, []),
             )

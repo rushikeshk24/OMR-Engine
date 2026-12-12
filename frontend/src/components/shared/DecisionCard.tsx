@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { normalizeConfidence } from '@/components/shared/ConfidenceBadge';
+import { RestrictedChip } from '@/components/shared/RestrictedChip';
 import { SourceChip } from '@/components/shared/SourceChip';
 import { cn } from '@/lib/utils';
-import type { Decision, DecisionStatus } from '@/types/orgmind';
+import { isRestrictedEvidence, type Decision, type DecisionStatus } from '@/types/orgmind';
 
 export function DecisionStatusBadge({
   status,
@@ -60,7 +61,15 @@ export function DecisionCard({ decision, className }: DecisionCardProps) {
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const sources = Array.from(new Set((decision.evidence ?? []).map((e) => e.source)));
+  const evidenceList = decision.evidence ?? [];
+  const restrictedCount = evidenceList.filter((e) => isRestrictedEvidence(e)).length;
+  const sources = Array.from(
+    new Set(
+      evidenceList
+        .filter((e): e is Exclude<(typeof evidenceList)[number], { restricted: true }> => !isRestrictedEvidence(e))
+        .map((e) => e.source),
+    ),
+  );
 
   return (
     <Card className={cn('p-4 transition-shadow hover:shadow-md', className)}>
@@ -71,6 +80,7 @@ export function DecisionCard({ decision, className }: DecisionCardProps) {
             {sources.slice(0, 3).map((src) => (
               <SourceChip key={src} source={src} />
             ))}
+            {restrictedCount > 0 && <RestrictedChip />}
             {(decision.tags ?? []).slice(0, 3).map((tag) => (
               <span
                 key={tag}

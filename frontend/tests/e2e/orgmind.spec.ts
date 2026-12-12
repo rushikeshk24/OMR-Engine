@@ -536,3 +536,331 @@ test('full 12-screen desktop and mobile verification', async ({ page }) => {
   await page.goto('/decisions/dec_001');
   await expect(page.getByRole('navigation', { name: /Mobile navigation/i })).toBeVisible();
 });
+
+test('Phase 12 v2 Admin onboarding, source scope, invite & employee accept journey', async ({ page }) => {
+  const adminUser = {
+    ...TEST_USER,
+    org_role: 'ADMIN' as const,
+    membership_status: 'active' as const,
+  };
+  let activeSessionUser = adminUser;
+  let connected = false;
+  let invitedEmails: string[] = [];
+
+  await page.route('**/auth/signup-org', async (route) => {
+    activeSessionUser = adminUser;
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'jwt-admin-v2',
+        token_type: 'bearer',
+        workspace: { ...TEST_WORKSPACE, name: 'Nova Robotics', domain: 'novarobotics.com' },
+        user: adminUser,
+        membership: {
+          id: 'mem-1',
+          user_id: adminUser.id,
+          workspace_id: 'ws_1',
+          name: adminUser.name,
+          email: adminUser.email,
+          role: 'ADMIN',
+          legacy_role: 'Admin',
+          status: 'active',
+          token_version: 1,
+          created_at: '2026-12-12T00:00:00Z',
+          updated_at: '2026-12-12T00:00:00Z',
+        },
+      }),
+    });
+  });
+
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(activeSessionUser),
+    });
+  });
+
+  await page.route('**/workspaces/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...TEST_WORKSPACE, name: 'Nova Robotics', domain: 'novarobotics.com' }),
+    });
+  });
+
+  await page.route('**/sources', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 'src_slack',
+          type: 'slack',
+          name: 'Slack',
+          status: connected ? 'connected' : 'disconnected',
+          scope_summary: connected ? '#vendor-eval (public)' : 'Not connected',
+          last_sync: connected ? 'Just now' : null,
+          items_ingested: connected ? 42 : 0,
+          channels_or_labels: ['#vendor-eval'],
+          scope: { channel_ids: ['C_VENDOR'], exclude_private: true },
+        },
+      ]),
+    });
+  });
+
+  await page.route('**/sources/*/connect', async (route) => {
+    connected = true;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ status: 'connected', message: 'Connected slack source.' }),
+    });
+  });
+
+  await page.route('**/sources/*/scope', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'src_slack',
+        type: 'slack',
+        name: 'Slack',
+        status: 'connected',
+        items_ingested: 42,
+      }),
+    });
+  });
+
+  await page.route('**/sources/slack/channels*', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { id: 'C_VENDOR', name: 'vendor-eval', is_private: false, num_members: 18, topic: 'Vendors' },
+      ]),
+    });
+  });
+
+  await page.route('**/members', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        members: [
+          {
+            id: 'mem-1',
+            user_id: adminUser.id,
+            workspace_id: 'ws_1',
+            name: adminUser.name,
+            email: adminUser.email,
+            role: 'ADMIN',
+            legacy_role: 'Admin',
+            status: 'active',
+            token_version: 1,
+            created_at: '2026-12-12T00:00:00Z',
+            updated_at: '2026-12-12T00:00:00Z',
+          },
+        ],
+        invitations: invitedEmails.map((em, i) => ({
+          id: `inv-${i}`,
+          workspace_id: 'ws_1',
+          email: em,
+          role: 'EMPLOYEE',
+          status: 'pending',
+          expires_at: '2026-12-19T00:00:00Z',
+          created_at: '2026-12-12T00:00:00Z',
+        })),
+      }),
+    });
+  });
+
+  await page.route('**/members/invite', async (route) => {
+    invitedEmails = ['maya.lin@novarobotics.com'];
+    await route.fulfill({
+      status: 201,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        invited_count: 1,
+        skipped_emails: [],
+        invitations: [
+          {
+            id: 'inv-1',
+            workspace_id: 'ws_1',
+            email: 'maya.lin@novarobotics.com',
+            role: 'EMPLOYEE',
+            status: 'pending',
+            expires_at: '2026-12-19T00:00:00Z',
+            created_at: '2026-12-12T00:00:00Z',
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route('**/invitations/*/accept', async (route) => {
+    const empUser = {
+      id: 'usr_emp',
+      name: 'Maya Lin',
+      email: 'maya.lin@novarobotics.com',
+      role: 'Viewer' as const,
+      org_role: 'EMPLOYEE' as const,
+      membership_status: 'active' as const,
+      workspace_id: 'ws_1',
+      workspace_name: 'Nova Robotics',
+    };
+    activeSessionUser = empUser;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'jwt-emp-v2',
+        token_type: 'bearer',
+        user: empUser,
+        workspace_name: 'Nova Robotics',
+        membership: {
+          id: 'mem-2',
+          user_id: empUser.id,
+          workspace_id: 'ws_1',
+          name: empUser.name,
+          email: empUser.email,
+          role: 'EMPLOYEE',
+          legacy_role: 'Viewer',
+          status: 'active',
+          token_version: 1,
+          created_at: '2026-12-12T00:00:00Z',
+          updated_at: '2026-12-12T00:00:00Z',
+        },
+      }),
+    });
+  });
+
+  await page.route('**/review-queue*', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+  await page.route('**/decisions*', async (route) => {
+    if (route.request().resourceType() === 'document') return route.continue();
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TEST_DECISIONS) });
+  });
+
+  // 1. Admin creates organization (/signup-org -> /onboarding checklist)
+  await page.goto('/signup-org');
+  await page.getByLabel('Your name').fill('Elena Rostova');
+  await page.getByLabel('Work email').fill('elena@novarobotics.com');
+  await page.getByLabel('Password', { exact: true }).fill('StrongAdminPassword!1');
+  await page.getByRole('button', { name: /Continue to organization/i }).click();
+
+  await page.getByLabel('Organization name').fill('Nova Robotics');
+  await page.getByLabel('Company domain').fill('novarobotics.com');
+  await page.getByRole('button', { name: /Create organization/i }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByText('Set up OrgMind')).toBeVisible();
+
+  // 2. Admin connects Slack + configures scope (/sources)
+  await page.goto('/sources');
+  await page.getByRole('button', { name: /Connect Slack/i }).click();
+  await expect(page.getByRole('button', { name: /Manage scope/i })).toBeVisible();
+  await page.getByRole('button', { name: /Manage scope/i }).click();
+  await expect(page.getByText('#vendor-eval', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /Save scope/i }).click();
+
+  // 3. Admin invites teammate (/members)
+  await page.goto('/members');
+  await page.getByRole('button', { name: /Invite people/i }).click();
+  await page.getByLabel(/Work emails/i).fill('maya.lin@novarobotics.com');
+  await page.getByRole('button', { name: /Send invites/i }).click();
+  await expect(page.getByText('maya.lin@novarobotics.com')).toBeVisible();
+
+  // 4. Employee accepts invite and lands on Employee Home (no Sources link!)
+  await page.goto('/invitations/raw_invite_token_123');
+  await page.getByLabel('Full name').fill('Maya Lin');
+  await page.getByLabel('Set password', { exact: true }).fill('EmployeePass!1');
+  await page.getByRole('button', { name: /Join workspace/i }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole('heading', { name: /Good morning, Maya/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sources' })).toHaveCount(0);
+});
+
+test('Phase 12 v2 Employee restricted Ask, 403 Admin route guard & Mobile smoke test', async ({
+  page,
+}) => {
+  await mockFastApiSpecEndpoints(page);
+
+  const empUser = {
+    id: 'usr_emp_2',
+    name: 'Devon Viewer',
+    email: 'devon@acmecorp.com',
+    role: 'Viewer' as const,
+    org_role: 'EMPLOYEE' as const,
+    membership_status: 'active' as const,
+    workspace_id: 'ws_1',
+    workspace_name: 'Acme Engineering',
+  };
+
+  await page.route('**/auth/login', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'jwt-emp-only',
+        token_type: 'bearer',
+        user: empUser,
+      }),
+    });
+  });
+
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(empUser),
+    });
+  });
+
+  await page.route('**/ask/stream', async (route) => {
+    const sseRestricted = [
+      'event: stage\ndata: {"stage":"routing","status":"completed","intent":"general"}\n\n',
+      'event: citation\ndata: {"index":1,"source":"restricted","source_id":"restricted","snippet":"Restricted source","verified":false}\n\n',
+      'event: token\ndata: "Partial verified context [1]."\n\n',
+      'event: answer\ndata: {"verified_answer":"Partial verified context [1].","insufficient_evidence":false,"query_id":"q_r1"}\n\n',
+      'event: done\ndata: {"query_id":"q_r1"}\n\n',
+    ].join('');
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: sseRestricted,
+    });
+  });
+
+  // 1. Employee login skips Admin onboarding and lands on Employee Home
+  await page.goto('/login');
+  await page.getByLabel('Work email').fill('devon@acmecorp.com');
+  await page.getByLabel('Password', { exact: true }).fill('secret');
+  await page.getByRole('button', { name: /Sign in to OrgMind/i }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+  await expect(page.getByRole('heading', { name: /Good morning, Devon/i })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Members' })).toHaveCount(0);
+
+  // 2. Ask renders Restricted source lock chip
+  await page.goto('/ask');
+  await page.getByLabel('Ask OrgMind a question').fill('Tell me confidential info');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(page.getByText('Restricted source').first()).toBeVisible();
+
+  // 3. Employee blocked cleanly on /members (403 Access restricted)
+  await page.goto('/members');
+  await expect(page.getByText('Access restricted')).toBeVisible();
+  await expect(page.getByText('HTTP 403')).toBeVisible();
+
+  // 4. Mobile smoke test (<768px)
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/dashboard');
+  const mobileNav = page.getByRole('navigation', { name: /Mobile navigation/i });
+  await expect(mobileNav).toBeVisible();
+  await expect(mobileNav.getByRole('link', { name: 'Impact', exact: true })).toBeVisible();
+  await page.goto('/ask');
+  await expect(mobileNav).toBeVisible();
+});

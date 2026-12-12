@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import structlog
+from agents.acl import normalize_acl_scope
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -12,6 +13,11 @@ from app.models.decision import Decision, DecisionCandidate, DecisionLink, Revie
 from app.models.governance import AuditLog
 from app.models.workspace import Workspace
 from app.schemas.linking import LinkingRunSummary
+from app.security.acl import (
+    AclUserContext,
+    can_view_decision,
+    load_clean_acl_map,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -97,6 +103,7 @@ class LinkerService:
             clean_item_id=row.clean_item_id,
             clean_hash=row.clean_hash,
             created_at=row.created_at.isoformat(),
+            acl_scope=normalize_acl_scope(row.acl_scope),
         )
 
     @classmethod
@@ -455,6 +462,7 @@ class LinkerService:
         q: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        user_acl: AclUserContext | None = None,
     ) -> list[Decision]:
         stmt = select(Decision).where(Decision.workspace_id == workspace_id)
         if status_filter:
@@ -467,10 +475,29 @@ class LinkerService:
         if tag:
             norm_tag = tag.strip().lower()
             rows = [r for r in rows if any(str(t).lower() == norm_tag for t in (r.tags or []))]
+        if user_acl is not None and rows:
+            src_ids = {
+                str(ev.get("source_id") or "")
+                for r in rows
+                for ev in (r.evidence or [])
+                if ev.get("source_id")
+            }
+            acl_map = load_clean_acl_map(db, workspace_id=workspace_id, source_ids=src_ids)
+            rows = [
+                r
+                for r in rows
+                if can_view_decision(user_acl, r.evidence, clean_acl_by_source=acl_map)
+            ]
         return rows[offset : offset + limit]
 
     @staticmethod
-    def get_decision(db: Session, *, workspace_id: str, decision_id: str) -> Decision:
+    def get_decision(
+        db: Session,
+        *,
+        workspace_id: str,
+        decision_id: str,
+        user_acl: AclUserContext | None = None,
+    ) -> Decision:
         row = db.scalar(
             select(Decision).where(
                 Decision.id == decision_id,
@@ -481,6 +508,17 @@ class LinkerService:
             raise LinkingNotFoundError(
                 f"Decision '{decision_id}' not found in workspace '{workspace_id}'"
             )
+        if user_acl is not None:
+            src_ids = {
+                str(ev.get("source_id") or "")
+                for ev in (row.evidence or [])
+                if ev.get("source_id")
+            }
+            acl_map = load_clean_acl_map(db, workspace_id=workspace_id, source_ids=src_ids)
+            if not can_view_decision(user_acl, row.evidence, clean_acl_by_source=acl_map):
+                raise LinkingNotFoundError(
+                    f"Decision '{decision_id}' not found in workspace '{workspace_id}'"
+                )
         return row
 
     @staticmethod

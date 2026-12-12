@@ -66,12 +66,15 @@ def ingest_synthetic_dataset_task(
     workspace_id: str,
     count: int = 12,
     seed: int = 42,
+    include_restricted: bool = False,
     connection_id: str | None = None,
     actor_user_id: str | None = None,
 ) -> dict[str, Any]:
     """Generate synthetic source records and ingest them through CollectorService."""
     generate_synthetic_items = _import_synthetic_generator()
-    raw_records = generate_synthetic_items(count=count, seed=seed)
+    raw_records = generate_synthetic_items(
+        count=count, seed=seed, include_restricted=include_restricted
+    )
     validated = [RawItemIngest.model_validate(item) for item in raw_records]
     with get_session_factory()() as db:
         result = CollectorService.ingest_batch(

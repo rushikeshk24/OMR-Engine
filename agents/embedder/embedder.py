@@ -6,6 +6,7 @@ import json
 import time
 from typing import Any
 
+from agents.acl import AclUserContext, build_chroma_filter, can_view_evidence
 from agents.embedder.chunker import chunk_clean_item
 from agents.embedder.config import EmbedderConfig
 from agents.embedder.embedding_provider import BaseEmbeddingProvider
@@ -124,13 +125,27 @@ class ChromaVectorRepository:
         workspace_id: str,
         query_embedding: list[float],
         n_results: int = 5,
+        user_acl: AclUserContext | None = None,
         allowed_access_scope: set[str] | None = None,
         decision_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Retrieve workspace-isolated chunks respecting source access_scope permissions."""
-        where: dict[str, Any]
-        if decision_id:
-            where = {"$and": [{"workspace_id": workspace_id}, {"decision_ids": {"$contains": decision_id}}]}
+        if user_acl is not None:
+            where = build_chroma_filter(user_acl, decision_id=decision_id)
+        elif allowed_access_scope is not None:
+            legacy_acl = AclUserContext(
+                user_id="",
+                workspace_id=workspace_id,
+                legacy_scopes=frozenset(allowed_access_scope),
+            )
+            where = build_chroma_filter(legacy_acl, decision_id=decision_id)
+        elif decision_id:
+            where = {
+                "$and": [
+                    {"workspace_id": workspace_id},
+                    {"decision_ids": {"$contains": decision_id}},
+                ]
+            }
         else:
             where = {"workspace_id": workspace_id}
 
@@ -154,7 +169,10 @@ class ChromaVectorRepository:
             m = dict(meta or {})
             if m.get("workspace_id") != workspace_id:
                 continue
-            if m.get("access_restricted") and allowed_access_scope is not None:
+            if user_acl is not None:
+                if not can_view_evidence(user_acl, m, workspace_id=workspace_id):
+                    continue
+            elif m.get("access_restricted") and allowed_access_scope is not None:
                 chunk_scope = set(json.loads(m.get("access_scope_json") or "[]"))
                 if chunk_scope and not (chunk_scope & allowed_access_scope):
                     continue
@@ -202,6 +220,7 @@ class EmbedderAgent:
             return False
         expected_dec_json = json.dumps([d for d in item.decision_ids if d])
         expected_scope_json = json.dumps([a for a in item.access_scope if a])
+        expected_meta = chunks[0].metadata if chunks else {}
         for meta in existing_metas:
             m = meta or {}
             if (
@@ -210,6 +229,9 @@ class EmbedderAgent:
                 or m.get("embedding_model") != self.provider.model_name
                 or m.get("decision_ids_json") != expected_dec_json
                 or m.get("access_scope_json") != expected_scope_json
+                or m.get("visibility") != expected_meta.get("visibility")
+                or m.get("person_ids_json") != expected_meta.get("person_ids_json")
+                or m.get("group_ids_json") != expected_meta.get("group_ids_json")
             ):
                 return False
         return True

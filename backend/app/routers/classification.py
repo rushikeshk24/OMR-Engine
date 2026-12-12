@@ -10,7 +10,7 @@ from app.schemas.classification import (
     ClassificationRunSummary,
 )
 from app.services.classifier_service import ClassificationNotFoundError, ClassifierService
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.classification import classify_clean_items_task
 
 router = APIRouter(prefix="/classification", tags=["classification"])
@@ -35,7 +35,7 @@ def _to_response(row) -> ClassificationResultResponse:
 @router.post("/run", response_model=ClassificationRunSummary)
 def run_classification(
     payload: ClassificationRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> ClassificationRunSummary:
     """Run Classifier Agent synchronously on workspace CleanItems."""
@@ -62,7 +62,7 @@ def run_classification(
 )
 def run_classification_async(
     payload: ClassificationRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncClassificationResponse:
     """Enqueue Classifier Agent task onto Celery/Redis."""
     req = payload or ClassificationRunRequest()

@@ -1,0 +1,426 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Create Organization — OrgMind</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'teal-brand': '#0E7C86',
+        'coral-cta': '#FF4D6D',
+        'canvas-bg': '#F4F7FB',
+        'text-primary': '#1E293B',
+        'text-muted': '#64748B',
+        'status-verified': '#16A34A',
+        'status-review': '#F59E0B',
+        'status-conflict': '#DC2626',
+        'source-slack': '#611F69',
+        'source-gmail': '#EA4335',
+        'source-drive': '#1A73E8',
+        'source-meet': '#F97316',
+        'light-primary': '#0E7C86',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#DDFBFF',
+        'light-on-primary-container': '#00363B',
+        'light-secondary': '#B60E3D',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFECED',
+        'light-on-secondary-container': '#67001E',
+        'light-tertiary': '#85481B',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEDE4',
+        'light-on-tertiary-container': '#512400',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#1E293B',
+        'light-surface': '#F4F7FB',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#EEF2F7',
+        'light-surface-container-high': '#E5E8EC',
+        'light-surface-container-highest': '#DCE1E7',
+        'light-on-surface': '#1E293B',
+        'light-surface-variant': '#E2E8F0',
+        'light-on-surface-variant': '#5B697E',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#CBD5E1',
+        'light-inverse-surface': '#1E293B',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#7CD4DF',
+        'light-shadow': '#0F172A',
+        'light-scrim': '#0F172A',
+        'dark-primary': '#7CD4DF',
+        'dark-on-primary': '#00363B',
+        'dark-primary-container': '#0E7C86',
+        'dark-on-primary-container': '#DDFBFF',
+        'dark-secondary': '#FFB2B8',
+        'dark-on-secondary': '#67001E',
+        'dark-secondary-container': '#AC0037',
+        'dark-on-secondary-container': '#FFB7BC',
+        'dark-tertiary': '#FFB688',
+        'dark-on-tertiary': '#512400',
+        'dark-tertiary-container': '#A26031',
+        'dark-on-tertiary-container': '#FFF3EE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101417',
+        'dark-on-background': '#E2E8F0',
+        'dark-surface': '#101417',
+        'dark-surface-dim': '#0B0F12',
+        'dark-surface-bright': '#262A2E',
+        'dark-surface-container-lowest': '#0B0F12',
+        'dark-surface-container-low': '#181C1F',
+        'dark-surface-container': '#1C2023',
+        'dark-surface-container-high': '#262A2E',
+        'dark-surface-container-highest': '#313538',
+        'dark-on-surface': '#E2E8F0',
+        'dark-surface-variant': '#334155',
+        'dark-on-surface-variant': '#9FACBF',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#E2E8F0',
+        'dark-inverse-on-surface': '#1E293B',
+        'dark-inverse-primary': '#0E7C86',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-xs': ['11px', { lineHeight: '14px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Spline+Sans+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col justify-between p-6 sm:p-10" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Minimal Top Header -->
+    <header class="w-full max-w-4xl mx-auto flex items-center justify-between gap-4">
+      <a href="../login/Login.html" class="inline-flex items-center gap-2.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary rounded">
+        <div class="w-9 h-9 rounded bg-light-primary dark:bg-dark-primary flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5 text-light-on-primary dark:text-dark-on-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="6" cy="6" r="2.5" fill="currentColor" stroke="none"></circle>
+            <circle cx="18" cy="7" r="2.5" fill="currentColor" stroke="none"></circle>
+            <circle cx="12" cy="18" r="2.5" fill="currentColor" stroke="none"></circle>
+            <path d="M8 7l8 0M7.2 8.2l3.8 7.6M16.8 9.2l-3.8 6.6" stroke-linecap="round"></path>
+          </svg>
+        </div>
+        <span class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">OrgMind</span>
+      </a>
+
+      <div class="flex items-center gap-3">
+        <!-- COMPONENT: chip-role-admin -->
+        <span data-component-id="chip-role-admin" data-component-type="chip" data-component-variant="action" class="inline-flex items-center px-2.5 py-0.5 rounded-full border border-coral-cta text-light-secondary dark:text-dark-secondary font-label text-label-md">
+          <span data-design-text-token="label-md">Admin setup</span>
+        </span>
+
+        <!-- COMPONENT: button-icon -->
+        <button id="theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle light or dark mode" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:text-light-on-surface dark:hover:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+          <span id="theme-icon" class="material-symbols-outlined text-title-md" aria-hidden="true">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Centered Single Card -->
+    <main class="w-full max-w-lg mx-auto my-auto py-8 flex flex-col gap-6">
+      <div class="text-center flex flex-col gap-1.5">
+        <h1 class="font-headline text-headline-lg-mobile sm:text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-md">
+          Create your organization
+        </h1>
+        <p class="text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Set up OrgMind as your workspace&#39;s single source of decision truth.
+        </p>
+      </div>
+
+      <!-- COMPONENT: card-elevated -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-6 sm:p-8 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-[0_8px_24px_rgba(15,23,42,0.05)] flex flex-col gap-6">
+        <!-- 2-Step Progress Stepper -->
+        <nav aria-label="Organization setup steps" class="grid grid-cols-2 gap-3 pb-5 border-b border-light-outline-variant dark:border-dark-outline-variant">
+          <button id="step-tab-1" type="button" aria-current="step" class="flex items-center gap-3 p-2.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary dark:border-dark-primary text-left transition-colors duration-state-change ease-state-change">
+            <span id="step-badge-1" class="w-7 h-7 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md flex items-center justify-center shrink-0 tabular-nums" data-design-text-token="label-md">
+              1
+            </span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Step 1</span>
+              <span class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Your account</span>
+            </div>
+          </button>
+
+          <button id="step-tab-2" type="button" class="flex items-center gap-3 p-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-left hover:border-light-primary dark:hover:border-dark-primary transition-colors duration-state-change ease-state-change">
+            <span id="step-badge-2" class="w-7 h-7 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md flex items-center justify-center shrink-0 tabular-nums" data-design-text-token="label-md">
+              2
+            </span>
+            <div class="flex flex-col">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Step 2</span>
+              <span class="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-sm">Organization</span>
+            </div>
+          </button>
+        </nav>
+
+        <form class="flex flex-col gap-5" onsubmit="return false;">
+          <!-- Step 1: Your name, work email, password -->
+          <div id="step-panel-1" class="flex flex-col gap-4">
+            <!-- COMPONENT: input-field-text -->
+            <label class="flex flex-col gap-1.5" data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Your name</span>
+              <input type="text" name="fullName" autocomplete="name" placeholder="Elena Rostova" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+            </label>
+
+            <!-- COMPONENT: input-field-icon -->
+            <label class="flex flex-col gap-1.5" data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Work email</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3.5 pointer-events-none" aria-hidden="true">mail</span>
+                <input type="email" name="workEmail" autocomplete="email" inputmode="email" placeholder="elena@acme.com" class="w-full pl-10 pr-3.5 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+              </div>
+            </label>
+
+            <!-- COMPONENT: input-field-password -->
+            <label class="flex flex-col gap-1.5" data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Password</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3.5 pointer-events-none" aria-hidden="true">lock</span>
+                <input id="signup-password" type="password" name="password" autocomplete="new-password" placeholder="Minimum 10 characters" class="w-full pl-10 pr-10 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+                <button id="toggle-signup-password" type="button" aria-label="Show password" class="absolute right-2.5 inline-flex items-center justify-center w-7 h-7 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface">
+                  <span id="signup-password-eye" class="material-symbols-outlined text-title-sm" aria-hidden="true">visibility</span>
+                </button>
+              </div>
+            </label>
+
+            <div class="pt-2 flex items-center justify-end">
+              <!-- COMPONENT: button-with-icon -->
+              <button id="next-step-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Continue to organization</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_forward</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Organization name, company domain, team size dropdown -->
+          <div id="step-panel-2" class="hidden flex-col gap-4">
+            <!-- COMPONENT: input-field-text -->
+            <label class="flex flex-col gap-1.5" data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Organization name</span>
+              <input type="text" name="orgName" placeholder="Acme Robotics" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+            </label>
+
+            <!-- COMPONENT: input-field-icon -->
+            <label class="flex flex-col gap-1.5" data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Company domain</span>
+              <div class="relative flex items-center">
+                <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3.5 pointer-events-none" aria-hidden="true">language</span>
+                <input type="text" name="companyDomain" placeholder="acme.com" class="w-full pl-10 pr-3.5 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant dark:placeholder:text-dark-on-surface-variant focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+              </div>
+            </label>
+
+            <label class="flex flex-col gap-1.5">
+              <span class="font-label text-label-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-md">Team size</span>
+              <select name="teamSize" class="w-full px-3.5 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface focus:border-light-primary dark:focus:border-dark-primary focus:ring-1 focus:ring-light-primary dark:focus:ring-dark-primary transition-colors duration-state-change ease-state-change">
+                <option value="1-20">1–20 employees</option>
+                <option value="21-50" selected>21–50 employees</option>
+                <option value="51-200">51–200 employees</option>
+                <option value="201-1000">201–1,000 employees</option>
+                <option value="1000+">1,000+ employees</option>
+              </select>
+            </label>
+
+            <div class="pt-2 flex items-center gap-3">
+              <!-- COMPONENT: button-secondary-outline -->
+              <button id="prev-step-btn" data-component-id="button-secondary-outline" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-lg hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+                <span data-design-text-token="label-lg">Back</span>
+              </button>
+
+              <!-- COMPONENT: button-cta-coral -->
+              <button data-component-id="button-cta-coral" data-component-type="button" data-component-variant="secondary" type="submit" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded bg-coral-cta text-light-on-background font-label text-label-lg shadow-sm hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-cta transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Create organization</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Helper Callout -->
+          <div class="p-3.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-start gap-2.5">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0 mt-0.5" aria-hidden="true">verified_user</span>
+            <p class="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">
+              You will be the Admin. You can invite your team after connecting your tools.
+            </p>
+          </div>
+        </form>
+      </section>
+
+      <p class="text-center text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+        Already part of a workspace?
+        <a href="../login/Login.html" class="font-medium text-light-primary dark:text-dark-primary hover:underline ml-1" data-design-text-token="label-lg">
+          Sign in
+        </a>
+      </p>
+    </main>
+
+    <footer class="w-full max-w-4xl mx-auto text-center">
+      <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">
+        OrgMind · Enterprise Organizational Memory
+      </span>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var themeBtn = document.getElementById('theme-toggle');
+      var themeIcon = document.getElementById('theme-icon');
+      if (themeBtn && themeIcon) {
+        themeBtn.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+        });
+      }
+
+      var pwInput = document.getElementById('signup-password');
+      var pwBtn = document.getElementById('toggle-signup-password');
+      var pwIcon = document.getElementById('signup-password-eye');
+      if (pwInput && pwBtn && pwIcon) {
+        pwBtn.addEventListener('click', function () {
+          var isPw = pwInput.type === 'password';
+          pwInput.type = isPw ? 'text' : 'password';
+          pwIcon.textContent = isPw ? 'visibility_off' : 'visibility';
+          pwBtn.setAttribute('aria-label', isPw ? 'Hide password' : 'Show password');
+        });
+      }
+
+      var tab1 = document.getElementById('step-tab-1');
+      var tab2 = document.getElementById('step-tab-2');
+      var badge1 = document.getElementById('step-badge-1');
+      var badge2 = document.getElementById('step-badge-2');
+      var panel1 = document.getElementById('step-panel-1');
+      var panel2 = document.getElementById('step-panel-2');
+      var nextBtn = document.getElementById('next-step-btn');
+      var prevBtn = document.getElementById('prev-step-btn');
+
+      function setStep(step) {
+        if (step === 1) {
+          panel1.classList.remove('hidden');
+          panel1.classList.add('flex');
+          panel2.classList.add('hidden');
+          panel2.classList.remove('flex');
+          tab1.setAttribute('aria-current', 'step');
+          tab2.removeAttribute('aria-current');
+          tab1.classList.add('border-light-primary', 'dark:border-dark-primary', 'bg-light-surface-container-low', 'dark:bg-dark-surface-container');
+          tab1.classList.remove('border-light-outline-variant', 'dark:border-dark-outline-variant');
+          tab2.classList.remove('border-light-primary', 'dark:border-dark-primary', 'bg-light-surface-container-low', 'dark:bg-dark-surface-container');
+          tab2.classList.add('border-light-outline-variant', 'dark:border-dark-outline-variant');
+          badge1.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          badge1.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          badge2.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          badge2.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+        } else {
+          panel1.classList.add('hidden');
+          panel1.classList.remove('flex');
+          panel2.classList.remove('hidden');
+          panel2.classList.add('flex');
+          tab2.setAttribute('aria-current', 'step');
+          tab1.removeAttribute('aria-current');
+          tab2.classList.add('border-light-primary', 'dark:border-dark-primary', 'bg-light-surface-container-low', 'dark:bg-dark-surface-container');
+          tab2.classList.remove('border-light-outline-variant', 'dark:border-dark-outline-variant');
+          tab1.classList.remove('border-light-primary', 'dark:border-dark-primary', 'bg-light-surface-container-low', 'dark:bg-dark-surface-container');
+          tab1.classList.add('border-light-outline-variant', 'dark:border-dark-outline-variant');
+          badge2.classList.add('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          badge2.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          badge1.classList.remove('bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary');
+          badge1.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+        }
+      }
+
+      if (tab1) tab1.addEventListener('click', function () { setStep(1); });
+      if (tab2) tab2.addEventListener('click', function () { setStep(2); });
+      if (nextBtn) nextBtn.addEventListener('click', function () { setStep(2); });
+      if (prevBtn) prevBtn.addEventListener('click', function () { setStep(1); });
+    })();
+  </script>
+
+
+</body></html>

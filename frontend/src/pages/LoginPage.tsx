@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { useAuthStore } from '@/store/authStore';
+import { resolveUserOrgRole, useAuthStore } from '@/store/authStore';
 import { useUiStore } from '@/store/uiStore';
 
 export function LoginPage() {
@@ -45,7 +45,10 @@ export function LoginPage() {
         provider,
       });
       setSession(res.access_token, res.user);
-      navigate(fromPath || (onboardingCompleted ? '/dashboard' : '/onboarding'), {
+      const nextRole = resolveUserOrgRole(res.user);
+      const defaultDest =
+        nextRole === 'ADMIN' && !onboardingCompleted ? '/onboarding' : '/dashboard';
+      navigate(fromPath || defaultDest, {
         replace: true,
       });
     } catch (err) {
@@ -266,9 +269,13 @@ export function LoginPage() {
           </form>
 
           <p className="text-center text-xs text-muted-foreground">
-            New workspace?{' '}
+            Setting up a company workspace?{' '}
+            <Link to="/signup-org" className="font-medium text-deep-teal hover:underline">
+              Create organization
+            </Link>
+            {' · '}
             <Link to="/onboarding" className="font-medium text-deep-teal hover:underline">
-              Launch workspace setup wizard
+              Setup checklist
             </Link>
           </p>
         </Card>

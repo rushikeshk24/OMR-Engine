@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -14,9 +15,25 @@ class UserPublic(BaseModel):
     name: str
     email: EmailStr
     role: str
+    org_role: Literal["ADMIN", "EMPLOYEE"] | None = None
+    membership_status: Literal["active", "deactivated"] = "active"
     workspace_id: str
     workspace_name: str | None = None
     avatar_initials: str
+
+
+class AuditLogResponse(BaseModel):
+    id: str
+    workspace_id: str
+    actor_user_id: str | None = None
+    actor_name: str | None = None
+    actor_email: str | None = None
+    action: str
+    resource_type: str
+    resource_id: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+    ip_address: str | None = None
+    created_at: datetime
 
 
 class LoginResponse(BaseModel):

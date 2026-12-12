@@ -7,6 +7,7 @@ import json
 import re
 from typing import Any
 
+from agents.acl import acl_to_chroma_metadata
 from agents.cleaner import map_clean_span_to_raw
 from agents.embedder.config import EmbedderConfig
 from agents.embedder.schemas import CleanItemEmbedInput, TextChunk
@@ -162,6 +163,7 @@ def chunk_clean_item(
     total = len(raw_spans)
     decision_ids = [d for d in item.decision_ids if d]
     access_scope = [a for a in item.access_scope if a]
+    acl_meta = acl_to_chroma_metadata(item.acl_scope, legacy_access_scope=access_scope)
 
     chunks: list[TextChunk] = []
     for chunk_idx, (c_start, c_end, tok_count) in enumerate(raw_spans):
@@ -198,14 +200,11 @@ def chunk_clean_item(
             "embedding_model": config.embedding_model,
             "has_decisions": bool(decision_ids),
             "decision_ids_json": json.dumps(decision_ids),
-            "access_restricted": bool(access_scope),
-            "access_scope_json": json.dumps(access_scope),
+            **acl_meta,
         }
         # ChromaDB 1.5 supports list[str] metadata ONLY when non-empty
         if decision_ids:
             meta["decision_ids"] = decision_ids
-        if access_scope:
-            meta["access_scope"] = access_scope
 
         chunks.append(
             TextChunk(

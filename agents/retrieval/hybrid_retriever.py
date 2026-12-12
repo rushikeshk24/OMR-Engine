@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agents.acl import AclUserContext
 from agents.embedder.embedding_provider import (
     EmbeddingCredentialsError,
     EmbeddingDimensionError,
@@ -98,6 +99,7 @@ class HybridRetriever:
                         raw_start=ev_r_start,
                         raw_end=ev_r_end,
                         decision_id=dec.decision_id,
+                        access_scope=ev.access_scope,
                     )
                 )
 
@@ -127,6 +129,7 @@ class HybridRetriever:
                     raw_start=ch.raw_start,
                     raw_end=ch.raw_end,
                     decision_id=ch.decision_ids[0] if ch.decision_ids else None,
+                    access_scope=ch.acl_scope or ch.access_scope,
                 )
             )
 
@@ -137,6 +140,7 @@ class HybridRetriever:
         *,
         workspace_id: str,
         plan: QueryRoutingPlan,
+        user_acl: AclUserContext | None = None,
         allowed_access_scope: set[str] | None = None,
     ) -> HybridRetrievalResult:
         required = list(plan.required_retrieval_sources)
@@ -156,7 +160,11 @@ class HybridRetriever:
                 errors.append("Neo4j graph retriever is not configured.")
             else:
                 try:
-                    gres = self.graph_retriever.retrieve(workspace_id=workspace_id, plan=plan)
+                    gres = self.graph_retriever.retrieve(
+                        workspace_id=workspace_id,
+                        plan=plan,
+                        user_acl=user_acl,
+                    )
                     decisions = gres.decisions
                 except Exception as exc:
                     partial_failures.append("graph")
@@ -172,6 +180,7 @@ class HybridRetriever:
                     vres = self.vector_retriever.retrieve(
                         workspace_id=workspace_id,
                         plan=plan,
+                        user_acl=user_acl,
                         allowed_access_scope=allowed_access_scope,
                     )
                     chunks = vres.chunks

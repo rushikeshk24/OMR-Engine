@@ -2,10 +2,12 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
+from agents.acl import normalize_acl_scope
 from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Enum,
     Float,
     ForeignKey,
     Integer,
@@ -13,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.postgres import Base
@@ -33,20 +36,50 @@ class Connection(Base):
     workspace_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    type: Mapped[str] = mapped_column(String(32), nullable=False)  # slack, gmail, drive, meetings
+    type: Mapped[str] = mapped_column(String(32), nullable=False)  # slack, gmail, drive, meet, meetings
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    owner_type: Mapped[str] = mapped_column(String(32), default="workspace", nullable=False)
+    connected_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    auth_mode: Mapped[str] = mapped_column(
+        Enum("bot_token", "org_delegated", "admin_oauth", name="source_auth_mode", native_enum=False),
+        default="admin_oauth",
+        nullable=False,
+    )
     status: Mapped[str] = mapped_column(String(32), default="disconnected", nullable=False)
     encrypted_token: Mapped[str | None] = mapped_column(Text, nullable=True)
+    encrypted_credentials: Mapped[str | None] = mapped_column(Text, nullable=True)
     scope_summary: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    scope: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), default=dict, nullable=False
+    )
     channels_or_labels: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     excluded_channels_or_labels: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     items_ingested: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
     sync_states: Mapped[list["SyncState"]] = relationship(
         back_populates="connection", cascade="all, delete-orphan"
     )
+
+
+class WebhookEvent(Base):
+    __tablename__ = "webhook_events"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "source", "event_id", name="uq_webhook_events_ws_src_evt"),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True, default=_uuid)
+    workspace_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    connection_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("connections.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    event_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
 class SyncState(Base):
@@ -93,12 +126,24 @@ class RawItem(Base):
     url: Mapped[str | None] = mapped_column(Text, nullable=True)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
-    access_scope: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    access_scope: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), default=list, nullable=False
+    )
+    acl_scope: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        default=lambda: {"visibility": "org", "person_ids": [], "group_ids": []},
+        nullable=False,
+    )
     source_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     source_timestamp: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+    def __init__(self, **kwargs: Any) -> None:
+        if "acl_scope" not in kwargs and "access_scope" in kwargs:
+            kwargs["acl_scope"] = normalize_acl_scope(None, fallback_tags=kwargs["access_scope"])
+        super().__init__(**kwargs)
 
 
 class CleanItem(Base):
@@ -126,6 +171,11 @@ class CleanItem(Base):
     source_content_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     clean_hash: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     access_scope: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    acl_scope: Mapped[dict[str, Any]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"),
+        default=lambda: {"visibility": "org", "person_ids": [], "group_ids": []},
+        nullable=False,
+    )
     source_metadata: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
     source_timestamp: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -138,6 +188,11 @@ class CleanItem(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
     )
+
+    def __init__(self, **kwargs: Any) -> None:
+        if "acl_scope" not in kwargs and "access_scope" in kwargs:
+            kwargs["acl_scope"] = normalize_acl_scope(None, fallback_tags=kwargs["access_scope"])
+        super().__init__(**kwargs)
 
 
 class ClassificationResult(Base):

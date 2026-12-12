@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import structlog
+from agents.acl import normalize_acl_scope
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +11,7 @@ from app.models.governance import AuditLog
 from app.models.ingestion import CleanItem, RawItem
 from app.models.workspace import Workspace
 from app.schemas.cleaning import CleanRunResult
+from app.security.acl import AclUserContext, can_view_evidence, sql_acl_predicate
 
 logger = structlog.get_logger(__name__)
 
@@ -30,6 +32,10 @@ from agents.cleaner import CleanerAgent, CleanerConfig, map_clean_span_to_raw  #
 
 class CleanerNotFoundError(LookupError):
     """Raised when a workspace RawItem or CleanItem cannot be found."""
+
+
+class CleanerAccessDeniedError(PermissionError):
+    """Raised when caller lacks ACL permission to inspect a CleanItem or resolve its span."""
 
 
 class CleanerService:
@@ -73,6 +79,8 @@ class CleanerService:
                 CleanItem.raw_item_id == raw_item.id,
             )
         )
+        resolved_acl = normalize_acl_scope(raw_item.acl_scope, fallback_tags=raw_item.access_scope)
+        resolved_legacy = list(raw_item.access_scope or [])
         if (
             existing is not None
             and not force
@@ -80,6 +88,10 @@ class CleanerService:
             and existing.cleaner_version == agent.config.cleaner_version
             and existing.redaction_summary.get("pii_redacted") == agent.config.redact_pii
         ):
+            if existing.acl_scope != resolved_acl or existing.access_scope != resolved_legacy:
+                existing.acl_scope = resolved_acl
+                existing.access_scope = resolved_legacy
+                db.flush()
             return existing, False
 
         result = agent.clean_text(raw_item.raw_text, author=raw_item.author)
@@ -90,6 +102,8 @@ class CleanerService:
             existing.author = result.cleaned_author
             existing.source_content_hash = raw_item.content_hash
             existing.clean_hash = result.clean_hash
+            existing.access_scope = resolved_legacy
+            existing.acl_scope = resolved_acl
             existing.offset_map = offset_dicts
             existing.redaction_summary = result.redaction_summary
             existing.cleaner_version = agent.config.cleaner_version
@@ -118,7 +132,8 @@ class CleanerService:
             cleaned_text=result.cleaned_text,
             source_content_hash=raw_item.content_hash,
             clean_hash=result.clean_hash,
-            access_scope=list(raw_item.access_scope or []),
+            access_scope=resolved_legacy,
+            acl_scope=resolved_acl,
             source_metadata=dict(raw_item.source_metadata or {}),
             source_timestamp=raw_item.source_timestamp,
             offset_map=offset_dicts,
@@ -259,8 +274,11 @@ class CleanerService:
         status: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        user_acl: AclUserContext | None = None,
     ) -> list[CleanItem]:
         stmt = select(CleanItem).where(CleanItem.workspace_id == workspace_id)
+        if user_acl is not None:
+            stmt = stmt.where(sql_acl_predicate(user_acl, CleanItem, db=db))
         if source:
             stmt = stmt.where(CleanItem.source == source.strip().lower())
         if status:
@@ -269,7 +287,13 @@ class CleanerService:
         return list(db.scalars(stmt).all())
 
     @staticmethod
-    def get_clean_item(db: Session, *, workspace_id: str, clean_item_id: str) -> CleanItem:
+    def get_clean_item(
+        db: Session,
+        *,
+        workspace_id: str,
+        clean_item_id: str,
+        user_acl: AclUserContext | None = None,
+    ) -> CleanItem:
         row = db.scalar(
             select(CleanItem).where(
                 CleanItem.id == clean_item_id,
@@ -280,6 +304,10 @@ class CleanerService:
             raise CleanerNotFoundError(
                 f"CleanItem '{clean_item_id}' not found in workspace '{workspace_id}'"
             )
+        if user_acl is not None and not can_view_evidence(
+            user_acl, row.acl_scope or row.access_scope, workspace_id=workspace_id
+        ):
+            raise CleanerAccessDeniedError("Restricted source")
         return row
 
     @staticmethod
@@ -290,9 +318,13 @@ class CleanerService:
         clean_item_id: str,
         clean_start: int,
         clean_end: int,
+        user_acl: AclUserContext | None = None,
     ) -> tuple[CleanItem, tuple[int, int] | None]:
         row = CleanerService.get_clean_item(
-            db, workspace_id=workspace_id, clean_item_id=clean_item_id
+            db,
+            workspace_id=workspace_id,
+            clean_item_id=clean_item_id,
+            user_acl=user_acl,
         )
         mapped = map_clean_span_to_raw(row.offset_map, clean_start, clean_end)
         return row, mapped

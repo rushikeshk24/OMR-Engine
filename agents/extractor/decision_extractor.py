@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from agents.acl import normalize_acl_scope
 from agents.cleaner import map_clean_span_to_raw
 from agents.extractor.provider import BaseExtractionProvider, ExtractorOutputError
 from agents.extractor.schemas import (
@@ -63,6 +64,7 @@ class ExtractorAgent:
         author: str | None = None,
         url: str | None = None,
         source_timestamp: str | None = None,
+        access_scope: dict[str, Any] | list[str] | None = None,
     ) -> ExtractionResult:
         if not cleaned_text or not cleaned_text.strip():
             return ExtractionResult(
@@ -87,6 +89,7 @@ class ExtractorAgent:
         except ValidationError as exc:
             raise ExtractorOutputError(f"Extraction payload failed schema validation: {exc}") from exc
 
+        resolved_acl = normalize_acl_scope(access_scope) if access_scope is not None else None
         verified_evidence: list[ExtractedEvidenceSpan] = []
         for span in parsed.evidence:
             anchored = _anchor_quote_in_cleaned_text(
@@ -110,6 +113,7 @@ class ExtractorAgent:
                     author=author,
                     url=url,
                     timestamp=source_timestamp,
+                    access_scope=resolved_acl or span.access_scope,
                 )
             )
 

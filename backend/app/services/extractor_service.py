@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import structlog
+from agents.acl import normalize_acl_scope
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.models.governance import AuditLog
 from app.models.ingestion import ClassificationResult, CleanItem
 from app.models.workspace import Workspace
 from app.schemas.extraction import ExtractionRunSummary
+from app.security.acl import AclUserContext, can_view_evidence, sql_acl_predicate
 
 logger = structlog.get_logger(__name__)
 
@@ -151,6 +153,7 @@ class ExtractorService:
                 DecisionCandidate.clean_item_id == clean_item.id,
             )
         )
+        clean_acl = normalize_acl_scope(clean_item.acl_scope, fallback_tags=clean_item.access_scope)
         if (
             existing is not None
             and not force
@@ -158,6 +161,15 @@ class ExtractorService:
             and existing.extractor_version == agent.config.extractor_version
             and existing.model_name == agent.config.model_name
         ):
+            if existing.acl_scope != clean_acl:
+                existing.acl_scope = clean_acl
+                updated_ev = []
+                for ev in existing.evidence or []:
+                    ev_copy = dict(ev)
+                    ev_copy["access_scope"] = clean_acl
+                    updated_ev.append(ev_copy)
+                existing.evidence = updated_ev
+                db.flush()
             return existing, "skipped"
 
         result = agent.extract(
@@ -171,6 +183,7 @@ class ExtractorService:
             source_timestamp=(
                 clean_item.source_timestamp.isoformat() if clean_item.source_timestamp else None
             ),
+            access_scope=clean_acl,
         )
 
         candidate = result.candidate
@@ -220,6 +233,7 @@ class ExtractorService:
             existing.provider_name = result.provider_name
             existing.model_name = result.model_name
             existing.clean_hash = clean_item.clean_hash
+            existing.acl_scope = clean_acl
             db.flush()
             logger.info(
                 "decision_candidate_updated",
@@ -248,6 +262,7 @@ class ExtractorService:
             provider_name=result.provider_name,
             model_name=result.model_name,
             clean_hash=clean_item.clean_hash,
+            acl_scope=clean_acl,
             **fields,
         )
         try:
@@ -423,8 +438,13 @@ class ExtractorService:
         extraction_status: str | None = None,
         limit: int = 50,
         offset: int = 0,
+        user_acl: AclUserContext | None = None,
     ) -> list[DecisionCandidate]:
         stmt = select(DecisionCandidate).where(DecisionCandidate.workspace_id == workspace_id)
+        if user_acl is not None:
+            stmt = stmt.join(CleanItem, CleanItem.id == DecisionCandidate.clean_item_id).where(
+                sql_acl_predicate(user_acl, CleanItem, db=db)
+            )
         if extraction_status:
             stmt = stmt.where(DecisionCandidate.extraction_status == extraction_status.strip())
         stmt = stmt.order_by(DecisionCandidate.created_at.desc()).offset(offset).limit(limit)
@@ -432,7 +452,11 @@ class ExtractorService:
 
     @staticmethod
     def get_candidate(
-        db: Session, *, workspace_id: str, candidate_id: str
+        db: Session,
+        *,
+        workspace_id: str,
+        candidate_id: str,
+        user_acl: AclUserContext | None = None,
     ) -> DecisionCandidate:
         row = db.scalar(
             select(DecisionCandidate).where(
@@ -444,6 +468,14 @@ class ExtractorService:
             raise ExtractionNotFoundError(
                 f"DecisionCandidate '{candidate_id}' not found in workspace '{workspace_id}'"
             )
+        if user_acl is not None:
+            clean = db.get(CleanItem, row.clean_item_id)
+            if clean is not None and not can_view_evidence(
+                user_acl, clean.acl_scope or clean.access_scope, workspace_id=workspace_id
+            ):
+                raise ExtractionNotFoundError(
+                    f"DecisionCandidate '{candidate_id}' not found in workspace '{workspace_id}'"
+                )
         return row
 
 

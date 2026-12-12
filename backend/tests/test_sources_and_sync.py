@@ -329,7 +329,7 @@ def test_sources_rbac_and_workspace_isolation(client: TestClient, db_session: Se
     for email in ("priya@acmecorp.com", "devon@acmecorp.com"):
         tok = _login(client, email, "RolePassword!1")
         h = {"Authorization": f"Bearer {tok}"}
-        assert client.get("/sources", headers=h).status_code == 200
+        assert client.get("/sources", headers=h).status_code == 403
         assert client.post("/sources/meetings/connect", headers=h).status_code == 403
         assert client.post(f"/sources/{conn_a_id}/sync", headers=h).status_code == 403
         assert (

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 from datetime import UTC
-from email.utils import parsedate_to_datetime
+from email.utils import getaddresses, parsedate_to_datetime
 from urllib.parse import urlencode
 
 import httpx
@@ -148,14 +148,18 @@ class GmailConnector(BaseSourceConnector):
                 if profile_resp.status_code == 200:
                     next_cursor = str(profile_resp.json().get("historyId") or next_cursor or "")
 
-            excluded = {lbl.lower() for lbl in (excluded_scopes or [])}
+            included = {lbl.lower() for lbl in (included_scopes or []) if lbl}
+            excluded = {lbl.lower() for lbl in (excluded_scopes or []) if lbl}
             items: list[dict] = []
             for msg_id in dict.fromkeys(message_ids):
                 detail_resp = client.get(f"/users/me/messages/{msg_id}", params={"format": "full"})
                 detail_resp.raise_for_status()
                 msg = detail_resp.json()
                 labels = [str(lbl) for lbl in msg.get("labelIds", [])]
-                if "DRAFT" in labels or any(lbl.lower() in excluded for lbl in labels):
+                lower_labels = {lbl.lower() for lbl in labels}
+                if "DRAFT" in labels or any(lbl in excluded for lbl in lower_labels):
+                    continue
+                if included and not (lower_labels & included):
                     continue
 
                 headers_list = (msg.get("payload") or {}).get("headers", [])
@@ -176,6 +180,11 @@ class GmailConnector(BaseSourceConnector):
                     except (TypeError, ValueError):
                         source_dt = None
 
+                from_addrs = [a.lower() for _, a in getaddresses([header_map.get("from", "")]) if "@" in a]
+                to_addrs = [a.lower() for _, a in getaddresses([header_map.get("to", "")]) if "@" in a]
+                cc_addrs = [a.lower() for _, a in getaddresses([header_map.get("cc", "")]) if "@" in a]
+                participants = list(dict.fromkeys([*from_addrs, *to_addrs, *cc_addrs]))
+
                 items.append(
                     {
                         "source": "gmail",
@@ -183,12 +192,20 @@ class GmailConnector(BaseSourceConnector):
                         "author": header_map.get("from"),
                         "channel_or_subject": header_map.get("subject", "(No subject)"),
                         "url": f"https://mail.google.com/mail/u/0/#inbox/{msg_id}",
-                        "access_scope": ["workspace:public"] + [f"label:{lbl}" for lbl in labels],
+                        "access_scope": (
+                            [f"email:{p}" for p in participants]
+                            if participants
+                            else (["workspace:public"] + [f"label:{lbl}" for lbl in labels])
+                        ),
                         "raw_text": body,
                         "source_timestamp": source_dt,
                         "source_metadata": {
                             "thread_id": msg.get("threadId"),
                             "labels": labels,
+                            "from_email": from_addrs[0] if from_addrs else None,
+                            "to_emails": to_addrs,
+                            "cc_emails": cc_addrs,
+                            "participants": participants,
                         },
                     }
                 )

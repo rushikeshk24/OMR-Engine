@@ -24,6 +24,13 @@ from app.schemas.ask import (
     AskResponse,
     AskVerificationSummaryResponse,
 )
+from app.security.acl import (
+    AclUserContext,
+    can_view_decision,
+    can_view_evidence,
+    load_clean_acl_map,
+    resolve_user_acl,
+)
 from app.services.embedder_service import (
     EmbeddingCredentialsError,
     EmbeddingDimensionError,
@@ -226,6 +233,7 @@ class AskService:
         workspace_id: str,
         source_ids: set[str],
         effective_scope: set[str] | None,
+        user_acl: AclUserContext | None = None,
     ) -> dict[str, SourceRecordSnapshot]:
         """Load workspace-isolated, ACL-checked CleanItem/RawItem snapshots without mutating records."""
         if not source_ids:
@@ -247,7 +255,11 @@ class AskService:
         snapshots: dict[str, SourceRecordSnapshot] = {}
         for clean_row, raw_row in rows:
             item_scope = [str(s) for s in (clean_row.access_scope or []) if s]
-            if effective_scope is not None and item_scope:
+            acl_val = clean_row.acl_scope or item_scope
+            if user_acl is not None:
+                if not can_view_evidence(user_acl, acl_val, workspace_id=workspace_id):
+                    continue
+            elif effective_scope is not None and item_scope:
                 if not (set(item_scope) & effective_scope):
                     # Unauthorized per ACL: never expose source text
                     continue
@@ -270,14 +282,10 @@ class AskService:
         user: User | None,
         requested_scope: list[str] | None,
     ) -> set[str] | None:
-        """Compute ACL filter passed to ChromaVectorRepository to block unauthorized sources."""
+        """Preserve explicit legacy scope requests without any Admin super-reader bypass."""
+        del workspace, user
         if requested_scope is not None:
             return {s.strip() for s in requested_scope if s and s.strip()}
-        if workspace.mirror_source_permissions and user is not None:
-            role_name = user.role.name if user.role else "Viewer"
-            if role_name != "Admin":
-                # Without explicit granted channel scopes, non-admins see workspace-public sources only
-                return set()
         return None
 
     @classmethod
@@ -356,6 +364,15 @@ class AskService:
 
         effective_scope = cls.resolve_effective_acl_scope(
             workspace=workspace, user=user, requested_scope=allowed_access_scope
+        )
+        user_acl = (
+            resolve_user_acl(db, user, explicit_legacy_scope=effective_scope)
+            if user is not None
+            else AclUserContext(
+                user_id="",
+                workspace_id=workspace_id,
+                legacy_scopes=frozenset(effective_scope) if effective_scope is not None else None,
+            )
         )
 
         # 1. Route query using QueryRouterService
@@ -437,28 +454,93 @@ class AskService:
         retrieval_res = hybrid.retrieve(
             workspace_id=workspace_id,
             plan=plan,
+            user_acl=user_acl,
             allowed_access_scope=effective_scope,
         )
 
-        # 3. Enrich retrieved Decisions with PostgreSQL rationale strings (scoped to workspace)
+        # 3. Authoritative SQL ACL check + PostgreSQL rationale enrichment BEFORE ContextBuilder / LLM
         rationales_by_dec: dict[str, list[str]] = {}
-        if retrieval_res.decisions:
-            dec_ids = [d.decision_id for d in retrieval_res.decisions]
+        pg_ev_by_dec: dict[str, list[dict[str, Any]]] = {}
+        dec_ids = [d.decision_id for d in retrieval_res.decisions]
+        if dec_ids:
             pg_decs = list(
                 db.execute(
-                    select(Decision.id, Decision.rationale).where(
+                    select(Decision.id, Decision.rationale, Decision.evidence).where(
                         Decision.workspace_id == workspace_id,
                         Decision.id.in_(dec_ids),
                     )
                 ).all()
             )
-            rationales_by_dec = {did: list(rat or []) for did, rat in pg_decs}
+            rationales_by_dec = {did: list(rat or []) for did, rat, _ in pg_decs}
+            pg_ev_by_dec = {did: list(ev or []) for did, _, ev in pg_decs}
+
+        all_ret_src_ids = (
+            {ch.source_id for ch in retrieval_res.chunks if ch.source_id}
+            | {
+                ev.source_id
+                for d in retrieval_res.decisions
+                for ev in d.evidence_refs
+                if ev.source_id
+            }
+            | {
+                str(ev.get("source_id") or "")
+                for evs in pg_ev_by_dec.values()
+                for ev in evs
+                if ev.get("source_id")
+            }
+        )
+        clean_acl_map = load_clean_acl_map(
+            db, workspace_id=workspace_id, source_ids=all_ret_src_ids
+        )
+
+        retrieval_res.chunks = [
+            ch
+            for ch in retrieval_res.chunks
+            if can_view_evidence(
+                user_acl,
+                clean_acl_map.get(ch.source_id) or ch.acl_scope or ch.access_scope,
+                workspace_id=workspace_id,
+            )
+        ]
+
+        filtered_decisions = []
+        for dec in retrieval_res.decisions:
+            had_graph_refs = bool(dec.evidence_refs)
+            dec.evidence_refs = [
+                ev
+                for ev in dec.evidence_refs
+                if can_view_evidence(
+                    user_acl,
+                    clean_acl_map.get(ev.source_id) or ev.access_scope,
+                    workspace_id=workspace_id,
+                )
+            ]
+            pg_evs = pg_ev_by_dec.get(dec.decision_id)
+            if pg_evs and not can_view_decision(
+                user_acl, pg_evs, clean_acl_by_source=clean_acl_map
+            ):
+                continue
+            if had_graph_refs and not dec.evidence_refs:
+                continue
+            filtered_decisions.append(dec)
+        retrieval_res.decisions = filtered_decisions
+
+        retrieval_res.evidence_items = [
+            ev
+            for ev in retrieval_res.evidence_items
+            if can_view_evidence(
+                user_acl,
+                clean_acl_map.get(ev.source_id) or ev.access_scope,
+                workspace_id=workspace_id,
+            )
+        ]
 
         # 4. Build token-bounded ContextBundle
         bundle = ContextBuilder(config=ret_cfg).build(
             workspace_id=workspace_id,
             retrieval=retrieval_res,
             decision_rationales=rationales_by_dec,
+            user_acl=user_acl,
             allowed_access_scope=effective_scope,
         )
         _emit(
@@ -528,6 +610,7 @@ class AskService:
             workspace_id=workspace_id,
             source_ids=cited_src_ids,
             effective_scope=effective_scope,
+            user_acl=user_acl,
         )
         resolved_ver_provider = verifier_provider or build_default_verifier_provider()
         ver_cfg = CitationVerifierConfig(

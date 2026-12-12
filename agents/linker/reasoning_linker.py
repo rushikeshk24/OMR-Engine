@@ -7,6 +7,7 @@ import json
 from collections import defaultdict
 from typing import Any
 
+from agents.acl import normalize_acl_scope
 from agents.linker.schemas import (
     CandidateCluster,
     CandidateInput,
@@ -73,6 +74,11 @@ def _dedupe_evidence(items: list[dict[str, Any]], candidate: CandidateInput | No
                 ev["channel_or_subject"] = candidate.channel_or_subject
             if "span" not in ev and ev.get("raw_start") is not None and ev.get("raw_end") is not None:
                 ev["span"] = [ev["raw_start"], ev["raw_end"]]
+            ev["access_scope"] = normalize_acl_scope(
+                ev.get("access_scope") if ev.get("access_scope") is not None else candidate.acl_scope
+            )
+        elif ev.get("access_scope") is not None:
+            ev["access_scope"] = normalize_acl_scope(ev.get("access_scope"))
         key = (
             ev.get("source"),
             ev.get("source_id"),

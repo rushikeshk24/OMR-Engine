@@ -18,7 +18,7 @@ from app.services.embedder_service import (
     EmbeddingNotFoundError,
     EmbeddingProviderError,
 )
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.embedding import embed_clean_items_task
 
 router = APIRouter(prefix="/embedding", tags=["embedding"])
@@ -27,7 +27,7 @@ router = APIRouter(prefix="/embedding", tags=["embedding"])
 @router.post("/run", response_model=EmbeddingRunSummaryResponse)
 def run_embedding(
     payload: EmbeddingRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> EmbeddingRunSummaryResponse:
     """Chunk, embed, and upsert workspace CleanItems synchronously to ChromaDB."""
@@ -64,7 +64,7 @@ def run_embedding(
 )
 def run_embedding_async(
     payload: EmbeddingRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncEmbeddingResponse:
     """Enqueue Embedder Agent task onto Celery/Redis."""
     req = payload or EmbeddingRunRequest()
@@ -101,7 +101,7 @@ def get_embedding_stats(
 def delete_source_embeddings(
     source_id: str,
     source: str | None = Query(default=None),
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> EmbeddingDeleteResponse:
     """Delete all ChromaDB vector chunks belonging to `source_id` in the workspace."""

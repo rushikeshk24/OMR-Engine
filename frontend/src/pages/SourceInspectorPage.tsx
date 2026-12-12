@@ -26,6 +26,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/store/authStore';
+import { isRestrictedEvidence, type EvidenceItem } from '@/types/orgmind';
 import { cn } from '@/lib/utils';
 
 export function SourceInspectorPage() {
@@ -123,8 +124,11 @@ export function SourceInspectorPage() {
   });
 
   const decision = decisionQuery.data;
+  const visibleEvidence = (decision?.evidence ?? []).filter(
+    (e): e is EvidenceItem => !isRestrictedEvidence(e)
+  );
   const activeEvidence =
-    decision?.evidence?.find((e) => e.source_id === sourceIdParam) ?? decision?.evidence?.[0];
+    visibleEvidence.find((e) => e.source_id === sourceIdParam) ?? visibleEvidence[0];
 
   const extractedSpans = decision
     ? [

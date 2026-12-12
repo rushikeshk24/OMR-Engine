@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { normalizeConfidence } from '@/components/shared/ConfidenceBadge';
-import type { Decision } from '@/types/orgmind';
+import { isRestrictedEvidence, type Decision, type EvidenceItem } from '@/types/orgmind';
 
 export function DecisionExplorerPage() {
   const [view, setView] = useState<'table' | 'timeline'>('table');
@@ -42,7 +42,9 @@ export function DecisionExplorerPage() {
 
   const decisions = rawDecisions.filter((d) => {
     if (source !== 'all') {
-      const hasSource = (d.evidence ?? []).some((e) => e.source?.toLowerCase() === source);
+      const hasSource = (d.evidence ?? [])
+        .filter((e): e is EvidenceItem => !isRestrictedEvidence(e))
+        .some((e) => e.source?.toLowerCase() === source);
       if (!hasSource) return false;
     }
     if (dateRange !== 'all' && d.decided_at) {
@@ -186,7 +188,13 @@ export function DecisionExplorerPage() {
             </thead>
             <tbody className="divide-y divide-border dark:divide-slate-700">
               {decisions.map((d) => {
-                const uniqueSources = Array.from(new Set((d.evidence ?? []).map((e) => e.source)));
+                const uniqueSources = Array.from(
+                  new Set(
+                    (d.evidence ?? [])
+                      .filter((e): e is EvidenceItem => !isRestrictedEvidence(e))
+                      .map((e) => e.source)
+                  )
+                );
                 return (
                   <tr
                     key={d.id}

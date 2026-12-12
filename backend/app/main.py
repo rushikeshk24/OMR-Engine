@@ -19,9 +19,11 @@ from app.routers import (
     extraction,
     graph,
     health,
+    identities,
     impact,
     ingestion,
     linking,
+    members,
     pipeline,
     query_router,
     sources,
@@ -76,6 +78,8 @@ def create_app() -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(members.router)
+    app.include_router(identities.router)
     app.include_router(workspaces.router)
     app.include_router(ingestion.router)
     app.include_router(sources.router)

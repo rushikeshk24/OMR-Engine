@@ -499,11 +499,25 @@ def test_ask_service_and_api_citation_verification_acl_audit_and_immutability(
                 matched_metas.append(meta)
             return {"ids": matched_ids, "metadatas": matched_metas}
 
+        @classmethod
+        def _matches(cls, meta: dict[str, Any], where: dict[str, Any] | None) -> bool:
+            if not where:
+                return True
+            if "$and" in where:
+                return all(cls._matches(meta, s) for s in where["$and"])
+            if "$or" in where:
+                return any(cls._matches(meta, s) for s in where["$or"])
+            k, v = next(iter(where.items()))
+            if isinstance(v, dict) and "$contains" in v:
+                return isinstance(meta.get(k), list) and v["$contains"] in meta[k]
+            return meta.get(k) == v
+
         def query(self, query_embeddings, n_results=8, where=None, include=None):
+            del query_embeddings, include
             hits = [
                 (cid, r)
                 for cid, r in self.rows.items()
-                if not where or r["metadata"].get("workspace_id") == where.get("workspace_id")
+                if self._matches(r["metadata"], where)
             ]
             return {
                 "ids": [[cid for cid, _ in hits[:n_results]]],

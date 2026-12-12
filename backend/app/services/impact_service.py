@@ -12,7 +12,7 @@ from app.models.governance import AuditLog
 from app.models.ingestion import CleanItem
 from app.models.workspace import User, Workspace
 from app.schemas.impact import ImpactReportResponse
-from app.services.ask_service import AskService
+from app.security.acl import AclUserContext, can_view_evidence, resolve_user_acl
 
 logger = structlog.get_logger(__name__)
 
@@ -42,6 +42,7 @@ from agents.impact_analysis import (  # noqa: E402
 from agents.impact_analysis import (  # noqa: E402
     ImpactTargetNotFoundError as ImpactTargetNotFoundError,
 )
+from agents.impact_analysis.risk_scoring import compute_overall_risk  # noqa: E402
 
 
 class ImpactWorkspaceNotFoundError(LookupError):
@@ -52,49 +53,46 @@ class ImpactAnalysisService:
     """Executes workspace-isolated, ACL-aware Neo4j Impact Analysis and logs audit metadata."""
 
     @staticmethod
+    def _load_blocked_source_ids(
+        db: Session,
+        *,
+        workspace_id: str,
+        user_acl: AclUserContext | None,
+    ) -> set[str]:
+        if user_acl is None:
+            return set()
+        rows = db.execute(
+            select(CleanItem.source_id, CleanItem.acl_scope, CleanItem.access_scope).where(
+                CleanItem.workspace_id == workspace_id
+            )
+        ).all()
+        blocked: set[str] = set()
+        for src_id, acl_scope, legacy_scope in rows:
+            effective = acl_scope if acl_scope else legacy_scope
+            if not can_view_evidence(user_acl, effective, workspace_id=workspace_id):
+                blocked.add(str(src_id))
+        return blocked
+
+    @staticmethod
     def _filter_acl_restricted_sources(
         db: Session,
         *,
         workspace_id: str,
         user: User | None,
         result: ImpactAnalysisResult,
+        cfg: ImpactAnalysisConfig | None = None,
     ) -> ImpactAnalysisResult:
-        """Remove Document/Message items or references whose CleanItem access_scope is unauthorized."""
+        """Remove unauthorized items/refs via central ACL module and recompute counts & risk."""
         workspace = db.get(Workspace, workspace_id)
         if workspace is None:
             raise ImpactWorkspaceNotFoundError(f"Workspace '{workspace_id}' not found")
+        if user is None:
+            return result
 
-        effective_scope = AskService.resolve_effective_acl_scope(
-            workspace=workspace,
-            user=user,
-            requested_scope=None,
+        user_acl = resolve_user_acl(db, user)
+        blocked_source_ids = ImpactAnalysisService._load_blocked_source_ids(
+            db, workspace_id=workspace_id, user_acl=user_acl
         )
-        if effective_scope is None:
-            return result
-
-        doc_src_ids: set[str] = set()
-        for doc in result.affected_documents:
-            for ref in doc.supporting_references:
-                doc_src_ids.add(ref.source_id)
-        for ref in result.supporting_references:
-            doc_src_ids.add(ref.source_id)
-
-        if not doc_src_ids:
-            return result
-
-        rows = db.execute(
-            select(CleanItem.source_id, CleanItem.access_scope).where(
-                CleanItem.workspace_id == workspace_id,
-                CleanItem.source_id.in_(sorted(doc_src_ids)),
-            )
-        ).all()
-
-        blocked_source_ids: set[str] = set()
-        for src_id, scope_list in rows:
-            item_scope = {str(s) for s in (scope_list or []) if s}
-            if item_scope and not (item_scope & effective_scope):
-                blocked_source_ids.add(src_id)
-
         if not blocked_source_ids:
             return result
 
@@ -102,6 +100,12 @@ class ImpactAnalysisService:
             return not any(r.source_id in blocked_source_ids for r in item.supporting_references)
 
         result.affected_documents = [d for d in result.affected_documents if _item_allowed(d)]
+        result.affected_decisions = [d for d in result.affected_decisions if _item_allowed(d)]
+        result.affected_teams = [t for t in result.affected_teams if _item_allowed(t)]
+        result.affected_integrations = [i for i in result.affected_integrations if _item_allowed(i)]
+        result.affected_projects = [p for p in result.affected_projects if _item_allowed(p)]
+        result.affected_features = [f for f in result.affected_features if _item_allowed(f)]
+
         for bucket in (
             result.affected_decisions,
             result.affected_teams,
@@ -116,6 +120,45 @@ class ImpactAnalysisService:
         result.supporting_references = [
             r for r in result.supporting_references if r.source_id not in blocked_source_ids
         ]
+
+        # Recompute counts & risk scores strictly from visible items (spec §6.3)
+        visible_by_id: dict[str, Any] = {}
+        for bucket in (
+            result.affected_decisions,
+            result.affected_teams,
+            result.affected_documents,
+            result.affected_integrations,
+        ):
+            for it in bucket:
+                visible_by_id[it.id] = it
+        visible_items = list(visible_by_id.values())
+        visible_ids = set(visible_by_id.keys())
+        result.relationship_paths = [
+            p for p in result.relationship_paths if p and p[-1].to_id in visible_ids
+        ]
+        result.direct_impact_count = sum(1 for i in visible_items if i.impact_type == "direct")
+        result.indirect_impact_count = sum(1 for i in visible_items if i.impact_type == "indirect")
+        result.supported_impact_count = sum(1 for i in visible_items if not i.is_inferred)
+        result.inferred_impact_count = sum(1 for i in visible_items if i.is_inferred)
+
+        score, norm_score, level, factors = compute_overall_risk(
+            root_label=result.entity_label,
+            root_props={},
+            items=visible_items,
+            config=cfg or ImpactAnalysisConfig(),
+        )
+        result.risk_score = score
+        result.normalized_risk_score = norm_score
+        result.risk_level = level
+        result.risk_factors = factors
+        result.summary = (
+            f"Impact analysis for {result.entity_label} '{result.entity_name}' (depth {result.depth}) "
+            f"identified {len(visible_items)} affected entities ({result.direct_impact_count} direct, "
+            f"{result.indirect_impact_count} indirect cascading): {len(result.affected_decisions)} decisions, "
+            f"{len(result.affected_teams)} teams/owners, {len(result.affected_documents)} documents/messages, "
+            f"{len(result.affected_integrations)} features/projects/vendors. "
+            f"Overall risk: {level} ({score}/100)."
+        )
         return result
 
     @classmethod
@@ -137,6 +180,14 @@ class ImpactAnalysisService:
             medium_risk_threshold=settings.impact_medium_risk_threshold,
             hop_decay_factor=settings.impact_hop_decay_factor,
         )
+        workspace = db.get(Workspace, workspace_id)
+        if workspace is None:
+            raise ImpactWorkspaceNotFoundError(f"Workspace '{workspace_id}' not found")
+
+        user_acl = resolve_user_acl(db, user) if user is not None else None
+        blocked_ids = cls._load_blocked_source_ids(
+            db, workspace_id=workspace_id, user_acl=user_acl
+        )
 
         driver = neo4j_driver or get_neo4j_driver()
         repo = Neo4jGraphRepository(driver=driver)
@@ -144,10 +195,12 @@ class ImpactAnalysisService:
             workspace_id=workspace_id,
             entity_id=entity_id,
             depth=depth,
+            user_acl=user_acl,
+            blocked_source_ids=blocked_ids,
         )
 
         filtered = cls._filter_acl_restricted_sources(
-            db, workspace_id=workspace_id, user=user, result=raw_result
+            db, workspace_id=workspace_id, user=user, result=raw_result, cfg=cfg
         )
 
         db.add(

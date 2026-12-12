@@ -13,6 +13,7 @@ from app.models.decision import Decision, DecisionLink
 from app.models.governance import AuditLog
 from app.models.workspace import Workspace
 from app.schemas.graph import GraphBuildSummaryResponse
+from app.security.acl import AclUserContext
 
 logger = structlog.get_logger(__name__)
 
@@ -187,6 +188,7 @@ class GraphBuilderService:
         q: str | None = None,
         limit: int = 100,
         offset: int = 0,
+        user_acl: AclUserContext | None = None,
         driver: Driver | None = None,
     ) -> list[dict[str, Any]]:
         repo = cls._build_repository(driver=driver)
@@ -196,6 +198,7 @@ class GraphBuilderService:
             search_query=q,
             limit=limit,
             offset=offset,
+            user_acl=user_acl,
         )
 
     @classmethod
@@ -207,6 +210,7 @@ class GraphBuilderService:
         decision_id: str | None = None,
         limit: int = 200,
         offset: int = 0,
+        user_acl: AclUserContext | None = None,
         driver: Driver | None = None,
     ) -> list[dict[str, Any]]:
         repo = cls._build_repository(driver=driver)
@@ -216,6 +220,7 @@ class GraphBuilderService:
             decision_id=decision_id,
             limit=limit,
             offset=offset,
+            user_acl=user_acl,
         )
 
     @classmethod
@@ -224,11 +229,14 @@ class GraphBuilderService:
         *,
         workspace_id: str,
         decision_id: str,
+        user_acl: AclUserContext | None = None,
         driver: Driver | None = None,
     ) -> dict[str, Any]:
         repo = cls._build_repository(driver=driver)
         subgraph = repo.get_decision_subgraph(
-            workspace_id=workspace_id, decision_id=decision_id
+            workspace_id=workspace_id,
+            decision_id=decision_id,
+            user_acl=user_acl,
         )
         if subgraph is None:
             raise GraphNotFoundError(
@@ -238,10 +246,14 @@ class GraphBuilderService:
 
     @classmethod
     def get_stats(
-        cls, *, workspace_id: str, driver: Driver | None = None
+        cls,
+        *,
+        workspace_id: str,
+        user_acl: AclUserContext | None = None,
+        driver: Driver | None = None,
     ) -> dict[str, Any]:
         repo = cls._build_repository(driver=driver)
-        return repo.get_stats(workspace_id=workspace_id)
+        return repo.get_stats(workspace_id=workspace_id, user_acl=user_acl)
 
 
 __all__ = [

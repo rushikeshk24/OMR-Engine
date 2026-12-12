@@ -1,8 +1,11 @@
 import axios, { AxiosError, type AxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/store/authStore';
 import type {
+  AcceptInvitePayload,
+  AcceptInviteResponse,
   AgentsStatusResponse,
   AskStreamEvent,
+  AuditLogRecord,
   BackendGraphNode,
   BackendGraphRelationship,
   CleanItemRecord,
@@ -10,20 +13,35 @@ import type {
   DecisionPatchPayload,
   DecisionStatus,
   DecisionSubgraphResponse,
+  GoogleOrgConnectPayload,
+  GoogleOrgConnectResponse,
   GraphEdgeData,
   GraphEntityType,
   GraphNodeData,
   GraphResponse,
   GraphStatsResponse,
+  IdentitiesListResponse,
+  IdentityLinkPayload,
   ImpactReport,
   LoginRequest,
   LoginResponse,
   MemberCreatePayload,
+  MemberPatchPayload,
+  MembersInvitePayload,
+  MembersInviteResponse,
+  MembersListResponse,
+  MemberSummary,
+  PersonIdentityRecord,
   PipelineRunRecord,
   RawItemRecord,
   ReviewQueueItem,
   RoleRecord,
+  SignupOrgPayload,
+  SignupOrgResponse,
+  SlackChannelRecord,
   SourceConnector,
+  SourceDisconnectResponse,
+  SourceScopeUpdatePayload,
   SourceType,
   SpanResolutionResult,
   TranscriptUploadResponse,
@@ -139,7 +157,66 @@ export const orgMindApi = {
       data: payload,
     }),
 
+  signupOrg: (payload: SignupOrgPayload) =>
+    requestJson<SignupOrgResponse>('/auth/signup-org', {
+      method: 'POST',
+      data: payload,
+    }),
+
+  acceptInvite: (token: string, payload: AcceptInvitePayload) =>
+    requestJson<AcceptInviteResponse>(`/invitations/${encodeURIComponent(token)}/accept`, {
+      method: 'POST',
+      data: payload,
+    }),
+
   getMe: () => requestJson<User>('/auth/me'),
+
+  // Org Members & Invitations (Phase 8, ADMIN-only writes/list)
+  listOrgMembers: () => requestJson<MembersListResponse>('/members'),
+
+  inviteMembers: (payload: MembersInvitePayload) =>
+    requestJson<MembersInviteResponse>('/members/invite', {
+      method: 'POST',
+      data: payload,
+    }),
+
+  inviteMembersCsv: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return requestJson<MembersInviteResponse>('/members/invite', {
+      method: 'POST',
+      data: form,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+
+  patchMember: (memberId: string, payload: MemberPatchPayload) =>
+    requestJson<MemberSummary>(`/members/${encodeURIComponent(memberId)}`, {
+      method: 'PATCH',
+      data: payload,
+    }),
+
+  deleteMember: (memberId: string) =>
+    requestJson<{ status: string; member_id: string }>(
+      `/members/${encodeURIComponent(memberId)}`,
+      { method: 'DELETE' },
+    ),
+
+  // Audit Log (ADMIN-only)
+  listAuditLogs: (params?: { action?: string; actor_user_id?: string; limit?: number; offset?: number }) =>
+    requestJson<AuditLogRecord[]>('/audit-log', { params }),
+
+  // Identity Mapping (Phase 10, ADMIN-only)
+  listIdentities: (status?: 'matched' | 'external') =>
+    requestJson<IdentitiesListResponse>('/identities', {
+      params: status ? { status } : undefined,
+    }),
+
+  linkIdentity: (payload: IdentityLinkPayload) =>
+    requestJson<PersonIdentityRecord>('/identities/link', {
+      method: 'POST',
+      data: payload,
+    }),
 
   // Workspaces, Privacy & RBAC Members
   getWorkspace: () => requestJson<WorkspaceRecord>('/workspaces/me'),
@@ -182,6 +259,29 @@ export const orgMindApi = {
     requestJson<{ status: string; task_id?: string; synced_at?: string; items_ingested?: number }>(
       `/sources/${encodeURIComponent(id)}/sync`,
       { method: 'POST', data: { incremental } },
+    ),
+
+  listSlackChannels: (excludePrivate = false) =>
+    requestJson<SlackChannelRecord[]>('/sources/slack/channels', {
+      params: { exclude_private: excludePrivate },
+    }),
+
+  connectGoogleOrg: (payload: GoogleOrgConnectPayload) =>
+    requestJson<GoogleOrgConnectResponse>('/sources/google/connect-org', {
+      method: 'POST',
+      data: payload,
+    }),
+
+  updateSourceScope: (sourceId: string, payload: SourceScopeUpdatePayload) =>
+    requestJson<SourceConnector>(`/sources/${encodeURIComponent(sourceId)}/scope`, {
+      method: 'PUT',
+      data: payload,
+    }),
+
+  disconnectSource: (sourceId: string) =>
+    requestJson<SourceDisconnectResponse>(
+      `/sources/${encodeURIComponent(sourceId)}/disconnect`,
+      { method: 'POST' },
     ),
 
   uploadTranscript: (file: File, title?: string) => {

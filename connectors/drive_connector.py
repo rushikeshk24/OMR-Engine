@@ -102,7 +102,7 @@ class DriveConnector(BaseSourceConnector):
                     "/changes",
                     params={
                         "pageToken": cursor,
-                        "fields": "newStartPageToken,nextPageToken,changes(fileId,removed,file(id,name,mimeType,modifiedTime,webViewLink,owners(displayName)))",
+                        "fields": "newStartPageToken,nextPageToken,changes(fileId,removed,file(id,name,mimeType,modifiedTime,webViewLink,parents,owners(displayName,emailAddress),permissions(id,type,emailAddress,domain,role)))",
                     },
                 )
                 changes_resp.raise_for_status()
@@ -112,12 +112,19 @@ class DriveConnector(BaseSourceConnector):
                     if not ch.get("removed") and ch.get("file"):
                         files_meta.append(ch["file"])
             else:
+                q_parts = ["trashed = false"]
+                if included_scopes:
+                    folder_clauses = " or ".join(
+                        f"'{fid}' in parents" for fid in included_scopes if fid
+                    )
+                    if folder_clauses:
+                        q_parts.append(f"({folder_clauses})")
                 list_resp = client.get(
                     "/files",
                     params={
-                        "q": "trashed = false",
+                        "q": " and ".join(q_parts),
                         "pageSize": 50,
-                        "fields": "files(id,name,mimeType,modifiedTime,webViewLink,owners(displayName))",
+                        "fields": "files(id,name,mimeType,modifiedTime,webViewLink,parents,owners(displayName,emailAddress),permissions(id,type,emailAddress,domain,role))",
                     },
                 )
                 list_resp.raise_for_status()
@@ -126,13 +133,17 @@ class DriveConnector(BaseSourceConnector):
                 if start_resp.status_code == 200:
                     next_cursor = start_resp.json().get("startPageToken")
 
-            excluded = {s.lower() for s in (excluded_scopes or [])}
+            included = {s.lower() for s in (included_scopes or []) if s}
+            excluded = {s.lower() for s in (excluded_scopes or []) if s}
             items: list[dict] = []
             for f in files_meta:
                 fid = f.get("id")
                 name = f.get("name", "Untitled")
                 mime = f.get("mimeType", "")
+                parents = {str(p).lower() for p in (f.get("parents") or [])}
                 if not fid or name.lower() in excluded:
+                    continue
+                if included and parents and not (parents & included) and str(fid).lower() not in included:
                     continue
 
                 if mime == "application/vnd.google-apps.document":
@@ -159,6 +170,26 @@ class DriveConnector(BaseSourceConnector):
                     except ValueError:
                         source_dt = None
 
+                permissions = list(f.get("permissions") or [])
+                is_domain_shared = any(
+                    str(p.get("type") or "").lower() in {"domain", "anyone"} for p in permissions
+                )
+                if not permissions:
+                    drive_scope = ["workspace:public", f"drive:{fid}"]
+                elif is_domain_shared:
+                    drive_scope = ["workspace:public", f"drive:{fid}"]
+                else:
+                    drive_scope = [
+                        f"email:{p['emailAddress'].lower()}"
+                        for p in permissions
+                        if p.get("type") == "user" and p.get("emailAddress")
+                    ] + [
+                        f"group:{p['emailAddress'].lower()}"
+                        for p in permissions
+                        if p.get("type") == "group" and p.get("emailAddress")
+                    ]
+                    drive_scope = drive_scope or [f"drive:{fid}"]
+
                 items.append(
                     {
                         "source": "drive",
@@ -166,12 +197,14 @@ class DriveConnector(BaseSourceConnector):
                         "author": author,
                         "channel_or_subject": name,
                         "url": f.get("webViewLink"),
-                        "access_scope": ["workspace:public", f"drive:{fid}"],
+                        "access_scope": drive_scope,
                         "raw_text": text,
                         "source_timestamp": source_dt,
                         "source_metadata": {
                             "mime_type": mime,
                             "file_name": name,
+                            "permissions": permissions,
+                            "owner_email": owners[0].get("emailAddress") if owners else None,
                         },
                     }
                 )

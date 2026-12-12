@@ -10,8 +10,13 @@ from app.schemas.cleaning import (
     CleanRunResult,
     SpanResolutionResponse,
 )
-from app.services.cleaner_service import CleanerNotFoundError, CleanerService
-from app.services.rbac import get_current_user, require_capability
+from app.security.acl import resolve_user_acl
+from app.services.cleaner_service import (
+    CleanerAccessDeniedError,
+    CleanerNotFoundError,
+    CleanerService,
+)
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.cleaning import clean_raw_items_task
 
 router = APIRouter(prefix="/cleaning", tags=["cleaning"])
@@ -46,7 +51,7 @@ def _to_response(row) -> CleanItemResponse:
 @router.post("/run", response_model=CleanRunResult)
 def run_cleaning(
     payload: CleanRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> CleanRunResult:
     """Run Cleaner & PII Redaction Agent synchronously on workspace RawItems."""
@@ -71,7 +76,7 @@ def run_cleaning(
 )
 def run_cleaning_async(
     payload: CleanRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncCleanResponse:
     """Enqueue Cleaner & PII Redaction task onto Celery/Redis."""
     req = payload or CleanRunRequest()
@@ -98,7 +103,8 @@ def list_clean_items(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[CleanItemResponse]:
-    """List cleaned items isolated to the authenticated user's workspace."""
+    """List cleaned items isolated to the authenticated user's workspace and ACL."""
+    user_acl = resolve_user_acl(db, current_user)
     rows = CleanerService.list_clean_items(
         db,
         workspace_id=current_user.workspace_id,
@@ -106,6 +112,7 @@ def list_clean_items(
         status=status_filter,
         limit=limit,
         offset=offset,
+        user_acl=user_acl,
     )
     return [_to_response(row) for row in rows]
 
@@ -116,14 +123,18 @@ def get_clean_item(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CleanItemResponse:
-    """Fetch a single CleanItem with its provenance offset map."""
+    """Fetch a single CleanItem with its provenance offset map if caller passes ACL."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         row = CleanerService.get_clean_item(
             db,
             workspace_id=current_user.workspace_id,
             clean_item_id=clean_item_id,
+            user_acl=user_acl,
         )
         return _to_response(row)
+    except CleanerAccessDeniedError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except CleanerNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
@@ -137,6 +148,7 @@ def resolve_clean_span(
     db: Session = Depends(get_db),
 ) -> SpanResolutionResponse:
     """Translate character offsets in `cleaned_text` back to `RawItem.raw_text` offsets."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         row, mapped = CleanerService.resolve_raw_span(
             db,
@@ -144,7 +156,10 @@ def resolve_clean_span(
             clean_item_id=clean_item_id,
             clean_start=clean_start,
             clean_end=clean_end,
+            user_acl=user_acl,
         )
+    except CleanerAccessDeniedError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except CleanerNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

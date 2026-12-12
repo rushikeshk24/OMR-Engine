@@ -1,317 +1,215 @@
-# AI-Powered Organizational Knowledge Management and Decision Reasoning System (MERN Stack)
+# OrgMind — Organizational Memory & Reasoning Engine (v2)
 
-## Overview
-The **Organizational Memory and Reasoning Engine (OMR)** is an autonomous multi-agent platform designed to ingest workplace communications (Slack, Gmail, Google Drive, Manual & Chat Intake), extract architectural and organizational decisions, synthesize context using hybrid memory (Vector Search + Knowledge Graph), route approved actions, and persist an immutable audit trail.
+**OrgMind** transforms scattered organizational communications (**Slack**, **Gmail**, **Google Drive**, **Google Meet / transcripts**) into a **searchable, permission-scoped, evidence-grounded decision memory**.
 
-Originally developed with Python FastAPI and ChromaDB/NetworkX, the system has been migrated to the **MERN Stack** (MongoDB, Express.js, React 19, Node.js LTS) utilizing ES Modules (`"type": "module"`).
+Every decision is extracted with verbatim citations anchored to original raw offsets, linked into a Neo4j causal/supersession graph, indexed into ChromaDB vectors with source ACLs enforced *before* any LLM prompt is constructed, and delivered through a role-aware React + TypeScript workspace UI.
 
 ---
 
-## Architecture & Technology Stack
+## Key Architecture & Security Guarantees
+
+- **Organization-First Ownership (`ADMIN` & `EMPLOYEE`):** Connectors belong to the **workspace**, not individual employees. Only `ADMIN` users manage sources, scopes, members, privacy retention, identity mapping, and review queues.
+- **No Super-Reader Bypass:** `ADMIN` governs sources and members, but **cannot read private Slack channels, personal DMs/emails, or restricted Drive files** they are not permitted to access.
+- **Retrieval-Time ACL Enforcement:** `backend/app/security/acl.py` compiles caller identity (`person_ids` + `group_ids` + `workspace_id`) into ChromaDB `$and`/`$or` filters, Neo4j Cypher predicates, and PostgreSQL/SQLite SQL predicates *before* context reaches any LLM.
+- **Zero-Trust Citation Verification:** Every answer synthesized via `POST /ask` or SSE `POST /ask/stream` is checked claim-by-claim against cleaned/raw source spans (`CitationVerifierAgent`) before display.
+- **Local-First AI or Hosted Models:** Supports local **Ollama** (`qwen2.5:1.5b` chat + `nomic-embed-text:latest` 768d embeddings) alongside configurable Anthropic Claude / OpenAI / Voyage adapters without silent fallback.
+
+---
+
+## System Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Frontend["Frontend UI (React 19 + Vite 8)"]
-        Dash["Operations Dashboard"]
-        Act["Action Center (Human Gate)"]
-        Dec["Decision Explorer"]
-        Audit["Audit Explorer"]
-        Intake["Source Intake & Chat"]
-        RawView["Raw Data Viewer"]
+flowchart TB
+    subgraph Client["Frontend (React 18 + TypeScript + Vite + Tailwind + shadcn/ui)"]
+        UI["Workspace UI (Admin & Employee Views)\nSSE Streaming · React Flow · Recharts"]
     end
 
-    subgraph Backend["Express.js REST API (Node.js LTS)"]
-        API["REST Endpoints (/api/v1 & /api)"]
-        Scheduler["Ingestion Scheduler (node-cron)"]
-        
-        subgraph Agents["Six Autonomous Agents"]
-            IA["Ingestion Agent"]
-            EA["Extraction Agent"]
-            SA["State / Memory Agent"]
-            AA["Action Agent"]
-            RA["Retrieval Agent"]
-            REA["Reasoning Agent (RAG)"]
-        end
+    subgraph API["FastAPI Backend (Python 3.11) + Redis/Celery Workers"]
+        Auth["Auth & RBAC\nJWT + token_version · Rate Limiter"]
+        ACL["Central ACL Engine\nbackend/app/security/acl.py"]
+        Sources["Org Connectors & Scopes\nSlack · Google DWD · Meet · Transcripts"]
+        Ask["Ask & Impact APIs\nJSON + Non-blocking SSE"]
     end
 
-    subgraph Memory["Hybrid Memory & Storage (MongoDB)"]
-        MongoKnowledge["Knowledge (Vector Embeddings)"]
-        MongoGraph["GraphNodes & GraphEdges"]
-        MongoDecisions["Decisions Collection"]
-        MongoWorkflows["Workflow States"]
-        MongoAudit["Audit Logs Collection"]
-        MongoActions["Action Records"]
+    subgraph Pipeline["LangGraph Multi-Agent Pipeline (agents/)"]
+        P1["Cleaner Agent\nPII Redaction + Offset Map"]
+        P2["Classifier Agent\nDecision Relevance Gate"]
+        P3["Extractor Agent\nStrict JSON + Verbatim Quotes"]
+        P4["Reasoning Linker\nDedup · Supersedes · Conflicts · Review Queue"]
+        P5["Graph Builder\nEntity & Causal Graph"]
+        P6["Embedder Agent\n300-500t Chunks + ACL Metadata"]
+        P1 --> P2 --> P3 --> P4
+        P4 --> P5
+        P4 --> P6
     end
 
-    subgraph AI["AI Runtime & Integrations"]
-        Ollama["Local Ollama (llama3 & nomic-embed-text)"]
-        Fallback["Deterministic Heuristics Fallback"]
-        MCP["MCP & Connectors (Slack, Gmail, GDrive)"]
+    subgraph Stores["Hybrid Storage Layer"]
+        PG[("PostgreSQL 16\nAlembic Migrations 0001-0011\nWorkspaces · ACL · Decisions · Audit")]
+        Neo[("Neo4j 5\nDecision Graph & Impact Paths")]
+        Chroma[("ChromaDB 1.5.9\norg_chunks Vector Store")]
+        Redis[("Redis 7\nCelery Broker · Rate Limits")]
     end
 
-    Frontend <-->|REST API / Axios| API
-    API --> Agents
-    IA --> SA
-    SA --> EA
-    EA -->|Vector Embeddings| MongoKnowledge
-    EA -->|Nodes & Edges| MongoGraph
-    EA --> SA
-    SA -->|Human Gate / Auto| AA
-    AA --> MongoActions
-    SA --> MongoWorkflows
-    SA --> MongoAudit
-    RA --> MongoKnowledge
-    RA --> MongoGraph
-    REA --> RA
-    REA --> Ollama
-    REA -.->|Offline fallback| Fallback
-    Scheduler --> IA
-    MCP -.-> IA
+    subgraph LLMs["Configurable AI Providers"]
+        Ollama["Local Ollama\nqwen2.5:1.5b · nomic-embed-text"]
+        Cloud["Hosted APIs (Optional)\nAnthropic Claude · OpenAI · Voyage"]
+    end
+
+    UI <-->|REST + SSE / Vite Proxy or Nginx| API
+    Auth --> PG
+    Auth --> Redis
+    Sources --> Pipeline
+    Pipeline --> PG
+    P5 --> Neo
+    P6 --> Chroma
+    Ask --> ACL
+    ACL --> PG
+    ACL --> Neo
+    ACL --> Chroma
+    Ask --> LLMs
+    Pipeline --> LLMs
 ```
-
-### Core Technologies
-- **Frontend**: React 19, Vite 8, React Router v7, Tailwind CSS v4, Lucide React, Recharts, React Markdown, Axios, ESLint 9.
-- **Backend**: Node.js (v20+ / v24+ LTS), Express.js 4, Mongoose 8, MongoDB (Atlas / Local mongod / In-Memory fallback), node-cron, helmet, morgan, zod.
-- **AI & Multi-Agent**: Local Ollama runtime (`llama3` for decision parsing/reasoning, `nomic-embed-text` for embeddings), high-fidelity deterministic heuristics fallback when Ollama is offline.
-- **Hybrid Memory**: MongoDB collections for vector embeddings with cosine similarity search (`Knowledge`), and graph traversal (`GraphNode`, `GraphEdge`).
-- **External Connectors**: Model Context Protocol (MCP) and direct APIs for Slack, Gmail, and Google Drive.
-- **Documentation**: Swagger UI & OpenAPI 3.0 at `/api-docs`.
 
 ---
 
-## Core Autonomous Agents
+## Repository Structure
 
-1. **Ingestion Agent**: Ingests communications from Slack, Gmail, Google Drive, Chat, and manual uploads. Deduplicates events by identifier and feeds the pipeline.
-2. **Extraction Agent**: Analyzes source text to extract decisions, rationale, stakeholders, deadlines, urgency, impact, and action items into a strict JSON schema. Uses Ollama or deterministic heuristics.
-3. **State / Memory Agent**: Manages workflow states (`detected` -> `parsed` -> `pending_approval`/`approved` -> `executed` -> `archived`), enforces human approval gates for medium/high impact actions, and persists state across MongoDB collections.
-4. **Action Agent**: Executes approved actions (`notify`, `create_task`, `escalate`, `log`), prevents duplicate actions, and records execution audit metadata.
-5. **Retrieval Agent**: Performs hybrid retrieval combining vector similarity search (cosine metric over embeddings) and knowledge graph traversal.
-6. **Reasoning Agent**: Retrieval-Augmented Generation (RAG) agent that composes structured answers with citations, confidence scores, and reasoning steps.
-
----
-
-## Project Structure
-
-```
-OMR/
+```text
+OMR engine/
+├── agents/                  # Pure multi-agent modules (Cleaner, Classifier, Extractor,
+│                            # Linker, Graph Builder, Embedder, Orchestrator, Query Router,
+│                            # Retrieval/Synthesis, Citation Verifier, Impact Analysis, ACL)
 ├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   │   ├── database.js          # MongoDB connection with in-memory fallback
-│   │   │   ├── env.js               # Environment configuration
-│   │   │   ├── llm.js               # LLM model parameters
-│   │   │   └── swagger.js           # OpenAPI documentation config
-│   │   ├── models/
-│   │   │   ├── Knowledge.js         # Vector memory & embeddings
-│   │   │   ├── Decision.js          # Extracted decisions
-│   │   │   ├── SourceEvent.js       # Ingested events
-│   │   │   ├── AuditLog.js          # Audit trail
-│   │   │   ├── Action.js            # Proposed & executed actions
-│   │   │   ├── Workflow.js          # State machine history
-│   │   │   ├── GraphNode.js         # Knowledge graph nodes
-│   │   │   ├── GraphEdge.js         # Knowledge graph edges
-│   │   │   └── User.js              # User entities
-│   │   ├── controllers/             # REST API controllers
-│   │   ├── routes/                  # Express routes (/api/v1 & /api)
-│   │   ├── services/
-│   │   │   ├── vectorMemoryService.js # Cosine similarity & semantic search
-│   │   │   ├── graphService.js        # Graph traversal & relationship queries
-│   │   │   └── ollamaService.js       # Local LLM client & fallbacks
-│   │   ├── agents/
-│   │   │   ├── ingestionAgent.js    # Ingestion & connector polling
-│   │   │   ├── extractionAgent.js   # Decision parsing
-│   │   │   ├── stateAgent.js        # Workflow manager & approval gates
-│   │   │   ├── actionAgent.js       # Action execution
-│   │   │   ├── retrievalAgent.js    # Hybrid vector & graph retriever
-│   │   │   └── reasoningAgent.js    # RAG question answering
-│   │   ├── integrations/
-│   │   │   └── mcp/mcpClient.js     # MCP config inspector & connectors
-│   │   ├── jobs/
-│   │   │   └── ingestionScheduler.js# node-cron scheduled pollers
-│   │   ├── middleware/
-│   │   │   └── errorHandler.js      # Central error & 404 handlers
-│   │   ├── scripts/
-│   │   │   └── migrateData.js       # JSON -> MongoDB migration utility
-│   │   ├── app.js                   # Express application setup
-│   │   └── server.js                # Server entry point
-│   ├── tests/                       # Automated node:test test suite
-│   ├── package.json
-│   ├── .env.example
-│   └── .env
-├── frontend/
-│   ├── src/
-│   │   ├── api/
-│   │   │   └── client.js            # Central Axios API client
-│   │   ├── components/
-│   │   │   ├── Layout.jsx           # Sidebar & application layout
-│   │   │   ├── ChatWindow.jsx       # Chat window component
-│   │   │   └── MessageBubble.jsx    # Formatted chat bubble with citations
-│   │   ├── pages/
-│   │   │   ├── DashboardPage.jsx    # Real-time metrics & Recharts
-│   │   │   ├── ActionCenter.jsx     # Pending actions & approval gates
-│   │   │   ├── DecisionExplorer.jsx # Decision search & browsing
-│   │   │   ├── AuditExplorer.jsx    # Agent activity timeline
-│   │   │   ├── DocumentUploadPage.jsx# Manual source intake
-│   │   │   ├── ChatPage.jsx         # AI chat & reasoning
-│   │   │   └── DataViewerPage.jsx   # Vector & graph database viewer
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   ├── .env.example
-│   └── .env
-├── mcp_config.json
-├── package.json                     # Root scripts (dev, test, lint, build)
-└── README.md
+│   ├── alembic/             # Database migrations (0001 through 0011)
+│   ├── app/
+│   │   ├── core/            # Config, Fernet/JWT/bcrypt security, rate limiter, structlog
+│   │   ├── db/              # PostgreSQL, Redis, Neo4j, ChromaDB clients
+│   │   ├── models/          # SQLAlchemy ORM models
+│   │   ├── routers/         # FastAPI endpoints (/auth, /members, /sources, /ask, /impact, ...)
+│   │   ├── schemas/         # Strict Pydantic request/response contracts
+│   │   ├── security/        # Central ACL enforcement (backend/app/security/acl.py)
+│   │   ├── services/        # Business logic & orchestration adapters
+│   │   └── tasks/           # Celery background tasks
+│   ├── scripts/
+│   │   ├── run_eval.py      # 50-thread golden eval harness -> docs/eval-report.md
+│   │   └── seed_demo.py     # Idempotent 1-org, 1-admin, 3-employee ACL demo seed
+│   └── tests/               # Backend pytest suite (unit + integration + ACL matrix + offboarding)
+├── connectors/              # Read-only Slack, Gmail, Drive, Google Workspace DWD, Transcripts
+├── data/
+│   ├── synthetic_generator.py
+│   └── eval_golden_set.py   # 50 labelled threads + 20 ACL-aware queries
+├── docs/                    # Spec v2, design v2, progress tracker, security review, eval & demo script
+├── frontend/                # React + TypeScript + Vite + Tailwind + shadcn/ui + Vitest + Playwright
+└── infra/                   # Dev & production Docker Compose + Nginx reverse proxy config
 ```
 
 ---
 
-## Prerequisites
+## Quick Start (Development)
 
-- **Node.js**: v20+ or v24+ LTS (`node -v`)
-- **npm**: v10+ (`npm -v`)
-- **MongoDB**: Local MongoDB instance (`mongodb://127.0.0.1:27017/org_memory`) or MongoDB Atlas URI.
-  *(Note: If no local mongod is active, the backend automatically uses an embedded in-memory MongoDB fallback for frictionless local development and testing).*
-- **Ollama (Optional)**: If you want local LLM inference, install Ollama and pull:
-  ```bash
-  ollama pull llama3
-  ollama pull nomic-embed-text
-  ```
-  *(If Ollama is not running, the platform operates seamlessly using its built-in deterministic heuristic fallback).*
+### 1. Environment Setup
 
----
+Copy the example environment file and configure secrets (never commit `.env`):
 
-## Installation & Setup
-
-### 1. Install Dependencies
-From the repository root:
-```bash
-npm run install:all
-```
-Or manually:
-```bash
-cd backend && npm install
-cd ../frontend && npm install
+```powershell
+Copy-Item .env.example .env
 ```
 
-### 2. Configure Environment Variables
-Copy `.env.example` to `.env` in both `backend/` and `frontend/`:
-```bash
-# In backend/
-copy backend\.env.example backend\.env
+Key environment variables (see [.env.example](file:///C:/Users/EXPERT/Desktop/OMR%20engine/.env.example) for the complete list):
 
-# In frontend/
-copy frontend\.env.example frontend\.env
+| Variable | Purpose | Default / Example |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL SQLAlchemy URI | `postgresql+psycopg://orgmind:...@localhost:5432/orgmind` |
+| `REDIS_URL` / `CELERY_BROKER_URL` | Redis broker & rate-limit cache | `redis://localhost:6379/0` |
+| `NEO4J_URI` / `NEO4J_USER` / `NEO4J_PASSWORD` | Neo4j Bolt connection | `bolt://localhost:7687` |
+| `CHROMA_HOST` / `CHROMA_PORT` / `CHROMA_COLLECTION` | ChromaDB vector store | `localhost` / `8001` / `org_chunks` |
+| `JWT_SECRET_KEY` | HS256 signing key (`>=32` random bytes in prod) | *(generate strong secret)* |
+| `TOKEN_ENCRYPTION_KEY` | Fernet symmetric key for OAuth/SA secrets | *(generate Fernet key)* |
+| `EXTRACTOR_PROVIDER` / `QUERY_ROUTER_PROVIDER` / `ANSWER_PROVIDER` / `CITATION_VERIFIER_PROVIDER` | AI reasoning provider (`ollama` or `anthropic`) | `anthropic` (or `ollama` for local dev) |
+| `EMBEDDING_PROVIDER` / `EMBEDDING_DIMENSIONS` | Embedding provider (`ollama` 768d / `openai` 1536d / `voyage`) | `openai` / `1536` (or `ollama` / `768`) |
+| `OLLAMA_BASE_URL` / `OLLAMA_MODEL` / `OLLAMA_EMBEDDING_MODEL` | Local Ollama endpoint & models | `http://host.docker.internal:11434`, `qwen2.5:1.5b`, `nomic-embed-text:latest` |
+| `SLACK_BOT_TOKEN` / `SLACK_SIGNING_SECRET` | Optional live Slack Events + Bot sync | *(empty in fake/demo mode)* |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_CLIENT_ID` | Optional Google DWD or OAuth credentials | *(empty in fake/demo mode)* |
+
+### 2. Start Infrastructure & Backend (Docker Compose)
+
+```powershell
+docker compose -f infra/docker-compose.yml up -d --build
 ```
 
-### 3. Run Data Migration (Import Existing Records)
-To migrate existing data from `audit_data.json`, `action_data.json`, and `graph_data.json` into MongoDB:
-```bash
-npm run migrate
+Services started: `postgres` (`5432`), `redis` (`6379`), `neo4j` (`7474`/`7687`), `chromadb` (`8001`), `api` (`8000`), and Celery `worker`.
+
+Check readiness:
+
+```powershell
+curl http://localhost:8000/health
 ```
-*Result: Automatically imports workflows, decisions, actions, audit logs, vector knowledge documents, graph nodes, and edges into MongoDB collections.*
 
----
+### 3. Seed the Multi-User ACL Demo Workspace
 
-## Running the Application
+Run from `backend/` (creates `Acme Corp`, 1 `ADMIN`, 3 `EMPLOYEE` users with distinct private channel/email/Drive ACLs, and mixed public/private decisions):
 
-### Start Both Frontend and Backend Concurrently
-```bash
+```powershell
+cd backend
+.\.venv\Scripts\python.exe scripts\seed_demo.py
+```
+
+### 4. Start Frontend Dev Server
+
+```powershell
+cd frontend
+npm install
 npm run dev
 ```
 
-### Or Run Individually
-**Backend (port 3001):**
-```bash
-npm run dev:backend
-# or: cd backend && npm run dev
-```
-- API Base URL: `http://localhost:3001/api/v1`
-- Swagger Docs: `http://localhost:3001/api-docs`
-- Health check: `http://localhost:3001/health`
-
-**Frontend (port 5173):**
-```bash
-npm run dev:frontend
-# or: cd frontend && npm run dev
-```
-- UI URL: `http://localhost:5173`
+Open `http://localhost:5173`. See [docs/demo-script.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/demo-script.md) for demo accounts and the 5-question walkthrough.
 
 ---
 
-## Verification & Testing
+## Production Deployment
 
-### Run Backend Automated Tests
-```bash
-npm test
-```
-Runs 18 comprehensive tests covering:
-- Health check and system status
-- Multi-agent pipeline execution (Ingestion, Extraction, State, Action, Retrieval, Reasoning)
-- Cosine similarity vector search
-- Deduplication and state persistence
-- REST API endpoints (`/api/v1/query`, `/api/v1/ingest`, `/api/v1/decisions`, `/api/v1/actions`, etc.)
-- Backwards compatibility with `/api/...` endpoints
+Production manifests live under `infra/`:
 
-### Run Frontend Linting
-```bash
-npm run lint
+1. Copy `.env.prod.example` to `.env` and populate strong random values for `POSTGRES_PASSWORD`, `NEO4J_PASSWORD`, `JWT_SECRET_KEY`, `TOKEN_ENCRYPTION_KEY`, and `CORS_ORIGINS`.
+2. Start the hardened stack (multi-worker Gunicorn/Uvicorn API, healthchecked Postgres/Redis/Neo4j/Chroma/Celery worker, and Nginx serving the built React SPA on port `80` with SSE buffering disabled):
+
+```powershell
+docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
 ```
 
-### Run Frontend Production Build
-```bash
+---
+
+## Testing & Evaluation Commands
+
+### Backend Lint & Full Test Suite
+```powershell
+cd backend
+.\.venv\Scripts\ruff.exe check app tests scripts ..\agents ..\connectors ..\data
+.\.venv\Scripts\pytest.exe -v
+```
+
+### Golden Evaluation Harness (50 Threads, 20 ACL Queries -> `docs/eval-report.md`)
+```powershell
+cd backend
+.\.venv\Scripts\python.exe scripts\run_eval.py
+```
+
+### Frontend TypeScript, Build, Unit Tests & Playwright E2E
+```powershell
+cd frontend
+npx tsc --noEmit
 npm run build
+npx vitest run
+npx playwright test
 ```
 
 ---
 
-## API Endpoints Reference
+## Documentation Index
 
-All endpoints are versioned under `/api/v1` (with `/api` compatibility aliases):
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/health` | Health check with database, LLM, and scheduler status |
-| `GET` | `/api/v1/system/status` | System metrics, agent statuses, and counts |
-| `GET` | `/api/v1/dashboard` | Real-time analytics, metrics, monthly decision frequency |
-| `GET` | `/api/v1/agents/status` | Active status of the 6 autonomous agents |
-| `POST` | `/api/v1/query` | RAG query endpoint returning answer, reasoning steps, confidence, citations |
-| `POST` | `/api/v1/retrieval` | Raw inspection of retrieved vector and graph context |
-| `POST` | `/api/v1/ingest` | Ingests raw source text (`data.text`, `source`) |
-| `POST` | `/api/v1/ingest/chat` | Specialized chat event ingestion |
-| `POST` | `/api/v1/ingest/slack` | Specialized Slack event ingestion |
-| `POST` | `/api/v1/ingest/gmail` | Specialized Gmail event ingestion |
-| `POST` | `/api/v1/ingest/gdrive` | Specialized Google Drive event ingestion |
-| `GET` | `/api/v1/decisions` | Returns list of all extracted organizational decisions |
-| `GET` | `/api/v1/decisions/:id` | Returns specific decision with its graph context and stakeholders |
-| `GET` | `/api/v1/actions/pending` | Lists actions waiting for human authorization |
-| `POST` | `/api/v1/actions/approve` | Approves or rejects a pending action plan |
-| `GET` | `/api/v1/actions/history` | Historical audit list of executed actions |
-| `GET` | `/api/v1/workflows` | List of all workflows with complete state history |
-| `GET` | `/api/v1/audit-logs` | Immutable audit log trail across all agent actions |
-| `GET` | `/api/v1/sources/recent` | Recent ingested source snippets and metadata |
-| `GET` | `/api/v1/integrations/status`| Connection status of Slack, Gmail, GDrive, and MCP connectors |
-| `GET` | `/api-docs` | Interactive Swagger/OpenAPI documentation |
-
----
-
-## Migration Summary
-
-### Replaced Technologies
-| Python / Legacy Stack | Migrated MERN Stack |
-|---|---|
-| **Python 3 & FastAPI** | **Node.js LTS & Express.js** (ES Modules) |
-| **Uvicorn** | **Express HTTP Server** with graceful shutdown |
-| **Pydantic** | **Mongoose Schemas** & Zod validation |
-| **ChromaDB (Python)** | **MongoDB Knowledge Collection** with Cosine Vector Search |
-| **NetworkX (Python)** | **MongoDB GraphNode & GraphEdge Collections** + Graph Traversal Service |
-| **JSON file storage** | **MongoDB Collections** (Decisions, Workflows, Actions, AuditLogs) |
-| **Python Schedule** | **node-cron** background scheduler |
-| **Hardcoded Chart Data** | **Dynamic real-time database aggregation** for Recharts |
-
-### Preserved Features
-- Full autonomous 6-agent workflow (Ingestion, Extraction, State, Action, Retrieval, Reasoning).
-- Human gate for high/medium impact decisions; automated execution for low-risk actions.
-- Local Ollama AI integration with zero-downtime deterministic heuristic fallbacks.
-- Complete React 19 UI with Tailwind CSS v4 styling, Recharts, and React Markdown response rendering.
-- Model Context Protocol (MCP) server integration structure.
+- **Product & API Spec v2:** [docs/orgmind_spec_updated.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/orgmind_spec_updated.md)
+- **Design System v2:** [docs/orgmind_design_updated.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/orgmind_design_updated.md)
+- **Build Progress Tracker:** [docs/orgmind_progress_updated.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/orgmind_progress_updated.md)
+- **Security Audit & Hardening:** [docs/security-review.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/security-review.md)
+- **Golden Evaluation Report:** [docs/eval-report.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/eval-report.md)
+- **Live Demo Walkthrough:** [docs/demo-script.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/demo-script.md)

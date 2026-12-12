@@ -22,6 +22,7 @@ class CleanItemEmbedInput:
     url: str | None = None
     source_timestamp: str | None = None
     access_scope: list[str] = field(default_factory=list)
+    acl_scope: dict[str, Any] | None = None
     offset_map: list[dict[str, Any]] = field(default_factory=list)
     decision_ids: list[str] = field(default_factory=list)
 

@@ -1,4 +1,5 @@
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { RestrictedChip } from '@/components/shared/RestrictedChip';
 import { getSourceMeta } from '@/components/shared/SourceChip';
 import { cn } from '@/lib/utils';
 import type { CitationEvent } from '@/types/orgmind';
@@ -11,6 +12,14 @@ interface CitationChipProps {
 }
 
 export function CitationChip({ citation, compact = false, onSelect, className }: CitationChipProps) {
+  if (
+    citation.source_id === 'restricted' ||
+    citation.source === 'restricted' ||
+    citation.snippet === 'Restricted source'
+  ) {
+    return <RestrictedChip className={className} />;
+  }
+
   const meta = getSourceMeta(citation.source);
   const Icon = meta.Icon;
   const channelText = citation.channel_or_subject || citation.source_id;

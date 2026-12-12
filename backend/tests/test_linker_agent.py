@@ -468,12 +468,17 @@ def test_linking_rbac_workspace_isolation_patch_and_celery_task(
             headers=h_role,
             json={"action": "approve"},
         )
-        if role == "Editor":
-            assert patch_resp.status_code == 200
-            assert patch_resp.json()["status"] == "active"
-            assert client.get("/review-queue", headers=h_a).json() == []
-        else:
-            assert patch_resp.status_code == 403
+        # Under v2 RBAC (Editor/Viewer -> EMPLOYEE), only ADMIN may mutate review queue items
+        assert patch_resp.status_code == 403
+
+    admin_patch = client.patch(
+        f"/decisions/{dec_a_id}",
+        headers=h_a,
+        json={"action": "approve"},
+    )
+    assert admin_patch.status_code == 200
+    assert admin_patch.json()["status"] == "active"
+    assert client.get("/review-queue", headers=h_a).json() == []
 
     # Workspace B isolation + Celery async dispatch & task execution
     ws_b, _ = bootstrap_workspace_and_admin(

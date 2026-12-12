@@ -9,6 +9,7 @@ from app.schemas.extraction import (
     ExtractionRunRequest,
     ExtractionRunSummary,
 )
+from app.security.acl import resolve_user_acl
 from app.services.extractor_service import (
     ExtractionEligibilityError,
     ExtractionNotFoundError,
@@ -17,7 +18,7 @@ from app.services.extractor_service import (
     ExtractorProviderError,
     ExtractorService,
 )
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 from app.tasks.extraction import extract_decision_candidates_task
 
 router = APIRouter(prefix="/extraction", tags=["extraction"])
@@ -58,7 +59,7 @@ def _to_response(row) -> DecisionCandidateResponse:
 @router.post("/run", response_model=ExtractionRunSummary)
 def run_extraction(
     payload: ExtractionRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> ExtractionRunSummary:
     """Run Decision Extractor Agent synchronously on decision-relevant CleanItems."""
@@ -93,7 +94,7 @@ def run_extraction(
 )
 def run_extraction_async(
     payload: ExtractionRunRequest | None = None,
-    current_user: User = Depends(require_capability("manage_sources")),
+    current_user: User = Depends(require_admin),
 ) -> AsyncExtractionResponse:
     """Enqueue Decision Extractor Agent task onto Celery/Redis."""
     req = payload or ExtractionRunRequest()
@@ -121,13 +122,15 @@ def list_candidates(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[DecisionCandidateResponse]:
-    """List extracted DecisionCandidate records isolated to the authenticated workspace."""
+    """List extracted DecisionCandidate records isolated to workspace and caller ACL."""
+    user_acl = resolve_user_acl(db, current_user)
     rows = ExtractorService.list_candidates(
         db,
         workspace_id=current_user.workspace_id,
         extraction_status=extraction_status,
         limit=limit,
         offset=offset,
+        user_acl=user_acl,
     )
     return [_to_response(r) for r in rows]
 
@@ -139,9 +142,13 @@ def get_candidate(
     db: Session = Depends(get_db),
 ) -> DecisionCandidateResponse:
     """Fetch a single DecisionCandidate with evidence spans and raw source offsets."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         row = ExtractorService.get_candidate(
-            db, workspace_id=current_user.workspace_id, candidate_id=candidate_id
+            db,
+            workspace_id=current_user.workspace_id,
+            candidate_id=candidate_id,
+            user_acl=user_acl,
         )
     except ExtractionNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc

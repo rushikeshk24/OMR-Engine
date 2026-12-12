@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -5,13 +7,18 @@ from app.db.postgres import get_db
 from app.models.decision import Decision, ReviewQueueItem
 from app.models.workspace import User
 from app.schemas.linking import DecisionPatchRequest, DecisionResponse, ReviewQueueItemResponse
+from app.security.acl import load_clean_acl_map, redact_decision_evidence, resolve_user_acl
 from app.services.linker_service import LinkerService, LinkingNotFoundError
-from app.services.rbac import get_current_user, require_capability
+from app.services.rbac import get_current_user, require_admin
 
 router = APIRouter(tags=["decisions"])
 
 
-def _to_decision_response(row: Decision) -> DecisionResponse:
+def _to_decision_response(
+    row: Decision,
+    *,
+    redacted_evidence: list[dict[str, Any]] | None = None,
+) -> DecisionResponse:
     return DecisionResponse(
         id=row.id,
         workspace_id=row.workspace_id,
@@ -24,7 +31,7 @@ def _to_decision_response(row: Decision) -> DecisionResponse:
         status=row.status,
         confidence=row.confidence,
         tags=list(row.tags or []),
-        evidence=list(row.evidence or []),
+        evidence=redacted_evidence if redacted_evidence is not None else list(row.evidence or []),
         dependencies=list(row.dependencies or []),
         history=list(row.history or []),
         cluster_key=row.cluster_key,
@@ -61,6 +68,7 @@ def list_decisions(
     db: Session = Depends(get_db),
 ) -> list[DecisionResponse]:
     """List workspace Decisions produced by the Reasoning Linker."""
+    user_acl = resolve_user_acl(db, current_user)
     rows = LinkerService.list_decisions(
         db,
         workspace_id=current_user.workspace_id,
@@ -69,8 +77,24 @@ def list_decisions(
         q=q,
         limit=limit,
         offset=offset,
+        user_acl=user_acl,
     )
-    return [_to_decision_response(r) for r in rows]
+    src_ids = {
+        str(ev.get("source_id") or "")
+        for r in rows
+        for ev in (r.evidence or [])
+        if ev.get("source_id")
+    }
+    acl_map = load_clean_acl_map(db, workspace_id=current_user.workspace_id, source_ids=src_ids)
+    return [
+        _to_decision_response(
+            r,
+            redacted_evidence=redact_decision_evidence(
+                user_acl, r.evidence, clean_acl_by_source=acl_map
+            ),
+        )
+        for r in rows
+    ]
 
 
 @router.get("/decisions/{decision_id}", response_model=DecisionResponse)
@@ -80,20 +104,35 @@ def get_decision(
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
     """Get a single workspace Decision with full history, dependencies, and evidence."""
+    user_acl = resolve_user_acl(db, current_user)
     try:
         row = LinkerService.get_decision(
-            db, workspace_id=current_user.workspace_id, decision_id=decision_id
+            db,
+            workspace_id=current_user.workspace_id,
+            decision_id=decision_id,
+            user_acl=user_acl,
         )
     except LinkingNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    return _to_decision_response(row)
+    src_ids = {
+        str(ev.get("source_id") or "")
+        for ev in (row.evidence or [])
+        if ev.get("source_id")
+    }
+    acl_map = load_clean_acl_map(db, workspace_id=current_user.workspace_id, source_ids=src_ids)
+    return _to_decision_response(
+        row,
+        redacted_evidence=redact_decision_evidence(
+            user_acl, row.evidence, clean_acl_by_source=acl_map
+        ),
+    )
 
 
 @router.patch("/decisions/{decision_id}", response_model=DecisionResponse)
 def patch_decision(
     decision_id: str,
     payload: DecisionPatchRequest,
-    current_user: User = Depends(require_capability("verify_and_edit_decisions")),
+    current_user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> DecisionResponse:
     """Approve, edit, or reject a Decision and resolve pending review queue items."""

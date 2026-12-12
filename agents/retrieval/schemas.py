@@ -19,6 +19,7 @@ class GraphDecisionEvidence(BaseModel):
     clean_end: int | None = None
     raw_start: int | None = None
     raw_end: int | None = None
+    access_scope: dict[str, Any] | list[str] | None = None
 
 
 class GraphDecisionRecord(BaseModel):
@@ -66,6 +67,7 @@ class VectorChunkHit(BaseModel):
     raw_end: int | None = None
     decision_ids: list[str] = Field(default_factory=list)
     access_scope: list[str] = Field(default_factory=list)
+    acl_scope: dict[str, Any] | None = None
 
 
 class VectorRetrievalResult(BaseModel):
@@ -87,6 +89,7 @@ class EvidenceItemSchema(BaseModel):
     raw_start: int | None = None
     raw_end: int | None = None
     decision_id: str | None = None
+    access_scope: dict[str, Any] | list[str] | None = None
 
 
 class HybridRetrievalResult(BaseModel):

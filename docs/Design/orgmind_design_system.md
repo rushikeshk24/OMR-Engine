@@ -1,126 +1,187 @@
 ---
-name: "OrgMind — Organizational Memory Design System"
-description: "Calm, trustworthy enterprise SaaS design system for OrgMind, pairing deep teal and coral accents with crisp Inter typography and monospace citation chips across light and dark modes."
+name: "OrgMind"
+description: "Calm, trustworthy enterprise SaaS design system for OrgMind, an AI organizational memory platform."
 ---
+
+# OrgMind Design System
 
 ## Overview
 
-OrgMind is an AI organizational memory and reasoning engine that passively captures company knowledge from Slack, Gmail, documents, and meetings, preserves the rationale behind decisions, and answers plain-English questions with exact source citations.
+OrgMind is an AI organizational memory platform that captures decisions, preserves the reasoning behind them, and answers plain-English questions with exact, permission-scoped source citations. The interface embodies a **Linear-meets-Notion** modern enterprise SaaS aesthetic: calm, structured, and trustworthy, with generous whitespace, crisp 12px rounded cards, subtle borders, and soft ambient elevation.
 
-The visual direction blends the precision and keyboard-first calm of **Linear** with the breathable, document-centric clarity of **Notion**. Generous whitespace, 12px rounded cards, hairline borders, and soft ambient elevation keep dense reasoning chains and multi-source citations effortless to scan. Deep teal (`#0E7C86`) anchors primary actions and structural trust, while vibrant coral (`#FF4D6D`) highlights key CTAs, active reasoning threads, and high-priority signals.
+The system supports both **light mode** (default, built on cool slate-tinted `#F4F7FB` canvas with pure white cards) and **dark mode** (deep neutral slate `#101417` with elevated `#181C1F` and `#1C2023` surfaces) so teams can work comfortably in any environment.
 
 ## Colors
 
-OrgMind uses a dual-mode palette centered on **Deep Teal** (`#0E7C86`) and **Coral Accent** (`#FF4D6D`), supported by cool slate neutrals (`#F4F7FB` canvas, `#FFFFFF` surfaces, `#1E293B` primary ink, `#64748B` muted ink).
-
-- **Brand & Accents:** `deep-teal` (`#0E7C86`) and `accent-coral` (`#FF4D6D`) are preserved verbatim. Because coral is vibrant, pair `accent-coral` fills with dark slate ink (`on-accent-coral: #1E293B`) or use coral for borders, icons, and high-visibility highlights; use `primary` (`#0E7C86`) with white ink (`#FFFFFF`) for solid primary buttons.
-- **Status Semantics:** `verified` (`#16A34A`), `needs-review` (`#F59E0B`), and `conflict` (`#DC2626`) communicate decision confidence and reasoning health, always paired with an icon and text label—never color alone.
-- **Source Chips:** Distinct source hues identify origin channels at a glance: Slack (`#7C3AED` purple), Gmail (`#EA4335` red), Docs (`#2563EB` blue), and Meetings (`#EA580C` orange), paired with soft tinted containers.
+The palette pairs a deep, authoritative **Primary Teal** (`#0E7C86`) with a high-visibility **Accent Coral** (`#FF4D6D`) reserved strictly for key calls-to-action and Admin role indicators. Status hues (`#16A34A` verified, `#F59E0B` needs review, `#DC2626` conflict/restricted) carry semantic meaning only and are never used decoratively. Source chips use distinct platform hues (Slack purple, Gmail red, Google Drive blue, Google Meet orange) paired with clear text labels.
 
 ```yaml
 colors:
-  deep-teal: "#0E7C86"
-  accent-coral: "#FF4D6D"
-  on-accent-coral: "#1E293B"
-  accent-coral-tint: "#FFECED"
-  verified: "#16A34A"
-  verified-tint: "#DCFCE7"
-  on-verified-tint: "#003914"
-  needs-review: "#F59E0B"
-  needs-review-tint: "#FFEEDE"
-  on-needs-review-tint: "#472A00"
-  conflict: "#DC2626"
-  conflict-tint: "#FFEDEA"
-  on-conflict-tint: "#690005"
-  source-slack: "#7C3AED"
-  source-slack-tint: "#F7EDFF"
-  on-source-slack-tint: "#3F008E"
+  teal-brand: "#0E7C86"
+  coral-cta: "#FF4D6D"
+  canvas-bg: "#F4F7FB"
+  text-primary: "#1E293B"
+  text-muted: "#64748B"
+  status-verified: "#16A34A"
+  status-review: "#F59E0B"
+  status-conflict: "#DC2626"
+  source-slack: "#611F69"
   source-gmail: "#EA4335"
-  source-gmail-tint: "#FFEDEA"
-  on-source-gmail-tint: "#690002"
-  source-docs: "#2563EB"
-  source-docs-tint: "#EEF0FF"
-  on-source-docs-tint: "#002A78"
-  source-meetings: "#EA580C"
-  source-meetings-tint: "#FFEDE7"
-  on-source-meetings-tint: "#5A1C00"
+  source-drive: "#1A73E8"
+  source-meet: "#F97316"
   light:
     primary: "#0E7C86"
     on-primary: "#FFFFFF"
-    primary-container: "#CBF9FF"
+    primary-container: "#DDFBFF"
     on-primary-container: "#00363B"
+    secondary: "#B60E3D"
+    on-secondary: "#FFFFFF"
+    secondary-container: "#FFECED"
+    on-secondary-container: "#67001E"
+    tertiary: "#85481B"
+    on-tertiary: "#FFFFFF"
+    tertiary-container: "#FFEDE4"
+    on-tertiary-container: "#512400"
+    error: "#DC2626"
+    on-error: "#FFFFFF"
+    error-container: "#FFDAD6"
+    on-error-container: "#93000A"
     background: "#F4F7FB"
     on-background: "#1E293B"
-    surface: "#FFFFFF"
+    surface: "#F4F7FB"
+    surface-dim: "#E2E8F0"
+    surface-bright: "#FFFFFF"
+    surface-container-lowest: "#FFFFFF"
+    surface-container-low: "#F8FAFC"
+    surface-container: "#EEF2F7"
+    surface-container-high: "#E5E8EC"
+    surface-container-highest: "#DCE1E7"
     on-surface: "#1E293B"
-    surface-subtle: "#F8FAFC"
-    surface-elevated: "#FFFFFF"
-    muted: "#64748B"
-    border: "#E2E8F0"
-    border-strong: "#CBD5E1"
+    surface-variant: "#E2E8F0"
+    on-surface-variant: "#5B697E"
+    outline: "#64748B"
+    outline-variant: "#CBD5E1"
+    inverse-surface: "#1E293B"
+    inverse-on-surface: "#F8FAFC"
+    inverse-primary: "#7CD4DF"
+    shadow: "#0F172A"
+    scrim: "#0F172A"
   dark:
-    primary: "#419DA8"
-    on-primary: "#001F23"
-    primary-container: "#004F56"
-    on-primary-container: "#98F0FB"
-    background: "#0B1120"
-    on-background: "#F1F5F9"
-    surface: "#111827"
-    on-surface: "#F1F5F9"
-    surface-subtle: "#1E293B"
-    surface-elevated: "#1E293B"
-    muted: "#94A3B8"
-    border: "#1E293B"
-    border-strong: "#334155"
+    primary: "#7CD4DF"
+    on-primary: "#00363B"
+    primary-container: "#0E7C86"
+    on-primary-container: "#DDFBFF"
+    secondary: "#FFB2B8"
+    on-secondary: "#67001E"
+    secondary-container: "#AC0037"
+    on-secondary-container: "#FFB7BC"
+    tertiary: "#FFB688"
+    on-tertiary: "#512400"
+    tertiary-container: "#A26031"
+    on-tertiary-container: "#FFF3EE"
+    error: "#FFB4AB"
+    on-error: "#690005"
+    error-container: "#93000A"
+    on-error-container: "#FFDAD6"
+    background: "#101417"
+    on-background: "#E2E8F0"
+    surface: "#101417"
+    surface-dim: "#0B0F12"
+    surface-bright: "#262A2E"
+    surface-container-lowest: "#0B0F12"
+    surface-container-low: "#181C1F"
+    surface-container: "#1C2023"
+    surface-container-high: "#262A2E"
+    surface-container-highest: "#313538"
+    on-surface: "#E2E8F0"
+    surface-variant: "#334155"
+    on-surface-variant: "#9FACBF"
+    outline: "#94A3B8"
+    outline-variant: "#334155"
+    inverse-surface: "#E2E8F0"
+    inverse-on-surface: "#1E293B"
+    inverse-primary: "#0E7C86"
+    shadow: "#000000"
+    scrim: "#000000"
 ```
 
 ## Typography
 
-**Inter** serves as the unified sans-serif family for headings, navigation, and 15px body copy, delivering crisp legibility across dense enterprise reasoning trees. Headings use semibold (`600`) weight with tight tracking. **Spline Sans Mono** is reserved for inline citation chips (such as `[1] Slack #vendor-eval · 12 Mar`), confidence scores, timestamps, and structured metadata.
+**Inter** serves as the unified typeface across headlines, UI labels, and body copy, delivering crisp legibility at dense enterprise scales. **Spline Sans Mono** is used for citation chips (such as `[1] Slack #vendor-eval · 12 Mar`), technical identifiers, and audit timestamps.
 
 ```yaml
 typography:
   display-lg:
     fontFamily: "Inter"
-    fontSize: 36px
-    fontWeight: 600
-    lineHeight: 44px
+    fontSize: 40px
+    fontWeight: 700
+    lineHeight: 48px
     letterSpacing: -0.75px
   display-lg-mobile:
     fontFamily: "Inter"
     fontSize: 28px
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 36px
     letterSpacing: -0.5px
   headline-lg:
     fontFamily: "Inter"
+    fontSize: 32px
+    fontWeight: 700
+    lineHeight: 40px
+    letterSpacing: -0.5px
+  headline-lg-mobile:
+    fontFamily: "Inter"
+    fontSize: 24px
+    fontWeight: 700
+    lineHeight: 32px
+    letterSpacing: -0.25px
+  headline-md:
+    fontFamily: "Inter"
     fontSize: 24px
     fontWeight: 600
     lineHeight: 32px
-    letterSpacing: -0.4px
-  headline-md:
+    letterSpacing: -0.25px
+  headline-sm:
     fontFamily: "Inter"
     fontSize: 20px
     fontWeight: 600
     lineHeight: 28px
-    letterSpacing: -0.25px
+    letterSpacing: -0.15px
+  title-lg:
+    fontFamily: "Inter"
+    fontSize: 18px
+    fontWeight: 600
+    lineHeight: 26px
+    letterSpacing: -0.1px
   title-md:
     fontFamily: "Inter"
     fontSize: 16px
     fontWeight: 600
     lineHeight: 24px
-    letterSpacing: -0.15px
-  body-md:
+    letterSpacing: 0px
+  title-sm:
     fontFamily: "Inter"
-    fontSize: 15px
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 20px
+    letterSpacing: 0px
+  body-lg:
+    fontFamily: "Inter"
+    fontSize: 16px
     fontWeight: 400
     lineHeight: 24px
+    letterSpacing: 0px
+  body-md:
+    fontFamily: "Inter"
+    fontSize: 14px
+    fontWeight: 400
+    lineHeight: 22px
     letterSpacing: 0px
   body-sm:
     fontFamily: "Inter"
     fontSize: 13px
     fontWeight: 400
-    lineHeight: 20px
+    lineHeight: 18px
     letterSpacing: 0px
   label-lg:
     fontFamily: "Inter"
@@ -128,60 +189,70 @@ typography:
     fontWeight: 500
     lineHeight: 20px
     letterSpacing: 0px
-  label-sm:
+  label-md:
     fontFamily: "Inter"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
     letterSpacing: 0.1px
-  mono-chip:
+  label-sm:
+    fontFamily: "Inter"
+    fontSize: 11px
+    fontWeight: 500
+    lineHeight: 14px
+    letterSpacing: 0.2px
+  mono-sm:
     fontFamily: "Spline Sans Mono"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
     letterSpacing: 0px
+  mono-xs:
+    fontFamily: "Spline Sans Mono"
+    fontSize: 11px
+    fontWeight: 500
+    lineHeight: 14px
+    letterSpacing: 0px
 ```
 
 ## Layout & Spacing
 
-OrgMind is a **desktop-first responsive web application** structured around a persistent 248px left sidebar (`Dashboard`, `Ask`, `Decisions`, `Knowledge Graph`, `Impact Analysis`, `Sources`, `Agents`, `Settings`) and a 64px top bar housing global search (`Cmd+K`) and the user avatar. On tablet (`<1024px`) and mobile (`<768px`), the sidebar collapses into a slide-over drawer triggered from the top bar, while multi-column workspaces stack cleanly into single-column cards.
-
-A 4px/8px spacing scale governs all internal component padding (`12px`–`20px`) and page-level gutters (`24px`–`32px`). Content containers cap at `1280px` max-width within the main viewport to preserve comfortable reading line lengths.
+OrgMind is a **desktop-first responsive web application** built on a 4px/8px grid.
+- **App Shell (Authenticated views):** Persistent `256px` left sidebar on desktop (collapsing behind a drawer toggle on mobile/tablet), a `64px` top bar with global search and user avatar with role badge (Admin = coral outline, Employee = teal outline), and a fluid main content area with `24px`–`32px` outer padding.
+- **Auth & Onboarding (Unauthenticated views):** Focused layouts without app navigation—either a 50/50 split-screen on desktop (stacking cleanly on mobile) for Login, or a single centered `480px`–`520px` card for Admin Organization Setup.
 
 ```yaml
 spacing:
-  xs: 4px
-  sm: 8px
-  md: 12px
-  lg: 16px
-  xl: 24px
-  2xl: 32px
+  gutter-xs: 4px
+  gutter-sm: 8px
+  gutter-md: 16px
+  gutter-lg: 24px
+  gutter-xl: 32px
   section: 48px
-  sidebar: 248px
-  topbar: 64px
+  page-margin: 24px
 ```
 
 ## Elevation & Depth
 
-Hierarchy relies on **clean surface separation and subtle hairline borders** (`1px solid`) rather than heavy drop shadows. Primary cards sit on `light-surface` (`#FFFFFF`) over the cool `light-background` (`#F4F7FB`) canvas with a soft ambient shadow (`0 1px 3px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03)`). In dark mode, borders (`#1E293B`) and tonal surface steps (`#111827` to `#1E293B`) replace shadows to maintain crisp depth.
+Hierarchy is established primarily through surface tonal contrast (`surface` `#F4F7FB` canvas vs. `surface-container-lowest` `#FFFFFF` cards) and crisp `1px` `outline-variant` borders. Cards and floating popovers add a soft, diffused ambient shadow (`0 1px 3px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05)`) in light mode, and rely on tonal surface steps (`surface-container-low` -> `surface-container`) with subtle `1px` borders in dark mode.
 
 ## Shapes
 
-Cards, panels, inputs, and primary containers use **12px rounded corners** (`DEFAULT: 12px`) to feel approachable yet structured. Compact elements—such as monospace citation chips, status badges, and source tags—use **6px–8px** radii or full pills (`9999px`) for quick visual parsing.
+All primary cards, auth containers, and panels use **12px** (`rounded-md`) corners for a calm, approachable enterprise feel. Form inputs, buttons, and sidebar navigation items use **8px** (`rounded`), while source chips, citation chips, and status badges use **6px** or **full pill** (`rounded-full`) radii.
 
 ```yaml
 rounded:
-  sm: 6px
-  md: 8px
-  DEFAULT: 12px
+  sm: 4px
+  DEFAULT: 8px
+  md: 12px
   lg: 16px
-  xl: 20px
+  xl: 24px
   full: 9999px
 ```
 
 ## Motion & Micro-interaction
 
-Motion is calm, crisp, and purposeful. Hover states and chip selections respond within `120ms` (`ease-out`), while drawers, citation popovers, and reasoning panels enter over `200ms` with smooth deceleration. Nothing loops continuously except subtle progress indicators during active reasoning synthesis. All transitions respect `prefers-reduced-motion`.
+Motion is crisp, purposeful, and understated. Hover and focus transitions resolve in `120ms` (`ease-out`), while step transitions and drawers decelerate smoothly over `220ms`. Nothing bounces or loops decoratively, and `prefers-reduced-motion` is respected.
 
 ```yaml
 motion:
@@ -190,7 +261,7 @@ motion:
     delay: 0ms
     timingFunction: ease-out
   surface-enter:
-    duration: 200ms
+    duration: 220ms
     delay: 0ms
     timingFunction: cubic-bezier(0.2, 0, 0, 1)
   surface-exit:
@@ -201,10 +272,10 @@ motion:
 
 ## Voice & Content Strategy
 
-- **Tone of voice:** Calm, analytical, and transparent. OrgMind states what it knows, why a decision was made, and where the evidence lives—never hedging with vague filler or hype.
-- **Capitalisation:** Sentence case for headings, buttons, and labels (`Ask OrgMind`, `Needs review`, `View reasoning chain`); title case only for top-level navigation items (`Knowledge Graph`, `Impact Analysis`).
-- **Terminology:** Use *Decisions* (not "conclusions"), *Sources* (not "integrations"), *Citations* (not "links"), and *Confidence* (not "accuracy score").
-- **Citations & Dates:** Format inline citations as `[N] Source #channel · DD MMM` (e.g., `[1] Slack #vendor-eval · 12 Mar`). Use concise relative timestamps (`2h ago`, `Yesterday`) in activity feeds and exact dates in decision records.
+- **Tone:** Calm, direct, and transparent. OrgMind speaks like a sharp chief of staff—never hype-driven, never vague.
+- **Capitalisation:** Sentence case for headings, buttons, navigation items, and form labels (e.g., "Create organization", "Continue with Google").
+- **Action Labels:** Clear verb + object labels ("Create organization", "Sign in to OrgMind", "Continue with Slack").
+- **Citations & Trust:** Every AI-synthesized claim is grounded with a monospace citation chip or a clear "Restricted source" lock indicator when access is scoped out.
 
 ## Components
 
@@ -212,9 +283,8 @@ Component implementations live as individual HTML sticker sheet files in
 `components/`. Each file contains the canonical, styled HTML components with
 `<!-- COMPONENT: name -->` comment markers. Read each file before use.
 
-- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
 - **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
 - **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
 - **Chip** → `@components/chip.html` — `chip-action`, `chip-input`, `chip-with-icon`
-- **Searchbar** → `@components/searchbar.html` — `searchbar-standard`, `searchbar-with-suggestions`
-- **Typography** → `@components/typography.html` — `typography-display`, `typography-body`, `typography-label`
+- **Input Field** → `@components/input-field.html` — `input-field-text`, `input-field-icon`
+- **Stepper** → `@components/stepper.html` — `stepper-standard`, `stepper-invalid`

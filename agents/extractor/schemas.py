@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -34,6 +34,7 @@ class ExtractedEvidenceSpan(BaseModel):
     author: str | None = None
     url: str | None = None
     timestamp: str | None = None
+    access_scope: dict[str, Any] | None = None
 
     @field_validator("claim", "quote")
     @classmethod

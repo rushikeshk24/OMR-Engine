@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from agents.acl import AclUserContext, build_cypher_acl_clause, can_view_evidence
 from agents.graph_builder.neo4j_client import Neo4jGraphRepository
 from agents.impact_analysis.config import ImpactAnalysisConfig
 from agents.impact_analysis.risk_scoring import compute_overall_risk, score_affected_item
@@ -75,6 +76,8 @@ class ImpactAnalyzerAgent:
         workspace_id: str,
         entity_id: str,
         depth: int | None = None,
+        user_acl: AclUserContext | None = None,
+        blocked_source_ids: set[str] | None = None,
     ) -> ImpactAnalysisResult:
         clean_entity = entity_id.strip()
         if not clean_entity:
@@ -87,13 +90,36 @@ class ImpactAnalyzerAgent:
                 depth if depth is not None else self.config.default_depth,
             ),
         )
+        blocked_ids = set(blocked_source_ids or ())
+
+        acl_params: dict[str, Any] = {}
+        root_acl_and = ""
+        path_node_acl_and = ""
+        if user_acl is not None:
+            r_node_acl, acl_params = build_cypher_acl_clause(user_acl, node_var="root")
+            r_ev_acl, _ = build_cypher_acl_clause(user_acl, node_var="acl_r_src")
+            root_acl_and = (
+                f" AND (NOT (root:Document OR root:Message OR root:Decision) "
+                f"OR ((root:Document OR root:Message) AND {r_node_acl}) "
+                f"OR (root:Decision AND (NOT EXISTS {{ MATCH (root)-[:SUPPORTED_BY]->() }} "
+                f"OR EXISTS {{ MATCH (root)-[:SUPPORTED_BY]->(acl_r_src {{workspace_id: $workspace_id}}) WHERE {r_ev_acl} }})))"
+            )
+            p_node_acl, _ = build_cypher_acl_clause(user_acl, node_var="node")
+            p_ev_acl, _ = build_cypher_acl_clause(user_acl, node_var="acl_p_src")
+            path_node_acl_and = (
+                f" AND (NOT (node:Document OR node:Message OR node:Decision) "
+                f"OR ((node:Document OR node:Message) AND {p_node_acl}) "
+                f"OR (node:Decision AND (NOT EXISTS {{ MATCH (node)-[:SUPPORTED_BY]->() }} "
+                f"OR EXISTS {{ MATCH (node)-[:SUPPORTED_BY]->(acl_p_src {{workspace_id: $workspace_id}}) WHERE {p_ev_acl} }})))"
+            )
 
         root_cypher = (
             "MATCH (root {workspace_id: $workspace_id}) "
-            "WHERE root.id = $entity_id "
+            "WHERE (root.id = $entity_id "
             "   OR toLower(coalesce(root.name, '')) = toLower($entity_id) "
             "   OR toLower(coalesce(root.title, '')) = toLower($entity_id) "
-            "   OR toLower(coalesce(root.source_id, '')) = toLower($entity_id) "
+            "   OR toLower(coalesce(root.source_id, '')) = toLower($entity_id))"
+            f"{root_acl_and} "
             "RETURN root.id AS id, labels(root) AS labels, properties(root) AS props "
             "LIMIT 1"
         )
@@ -102,7 +128,7 @@ class ImpactAnalyzerAgent:
             f"MATCH p = (root {{id: $root_id, workspace_id: $workspace_id}})"
             f"-[*1..{bounded_depth}]-(target {{workspace_id: $workspace_id}}) "
             "WHERE target.id <> $root_id "
-            "  AND ALL(node IN nodes(p) WHERE node.workspace_id = $workspace_id) "
+            f"  AND ALL(node IN nodes(p) WHERE node.workspace_id = $workspace_id{path_node_acl_and}) "
             "RETURN [n IN nodes(p) | {id: n.id, labels: labels(n), props: properties(n)}] AS nodes, "
             "[r IN relationships(p) | {type: type(r), start_id: startNode(r).id, end_id: endNode(r).id, props: properties(r)}] AS rels "
             "LIMIT $max_paths"
@@ -114,6 +140,7 @@ class ImpactAnalyzerAgent:
                     root_cypher,
                     workspace_id=workspace_id,
                     entity_id=clean_entity,
+                    **acl_params,
                 ).single()
                 if rec is None:
                     return None, []
@@ -129,6 +156,7 @@ class ImpactAnalyzerAgent:
                         workspace_id=workspace_id,
                         root_id=root_info["id"],
                         max_paths=self.config.max_paths_returned,
+                        **acl_params,
                     )
                 )
                 return root_info, [
@@ -144,10 +172,55 @@ class ImpactAnalyzerAgent:
                 f"Entity '{clean_entity}' was not found in workspace '{workspace_id}'."
             )
 
+        def _source_node_visible(lbls: list[str], props: dict[str, Any]) -> bool:
+            if not any(lbl in {"Document", "Message"} for lbl in lbls):
+                return True
+            src_id = str(props.get("source_id") or "")
+            if src_id and src_id in blocked_ids:
+                return False
+            if user_acl is not None and not can_view_evidence(
+                user_acl, props, workspace_id=workspace_id
+            ):
+                return False
+            return True
+
         root_id = root_info["id"]
         root_label = (root_info["labels"] or ["Entity"])[0]
         root_props = root_info["props"]
+        if not _source_node_visible(root_info["labels"], root_props):
+            raise ImpactTargetNotFoundError(
+                f"Entity '{clean_entity}' was not found in workspace '{workspace_id}'."
+            )
         root_name = _display_name(root_label, root_props, root_id)
+
+        # Defense-in-depth for unit-test graph mocks that don't parse Cypher ACL predicates:
+        # identify any Decision whose discovered SUPPORTED_BY sources are ALL blocked.
+        dec_has_any_sup: set[str] = set()
+        dec_has_visible_sup: set[str] = set()
+        for rp in raw_paths:
+            nodes = rp["nodes"]
+            rels = rp["rels"]
+            if len(nodes) < 2 or len(rels) != len(nodes) - 1:
+                continue
+            nodes_by_id = {str(n["id"]): n for n in nodes}
+            for r in rels:
+                if str(r.get("type") or "") != "SUPPORTED_BY":
+                    continue
+                dec_node = nodes_by_id.get(str(r.get("start_id")))
+                src_node = nodes_by_id.get(str(r.get("end_id")))
+                if dec_node and "Decision" in (dec_node.get("labels") or []):
+                    did = str(dec_node["id"])
+                    dec_has_any_sup.add(did)
+                    if src_node and _source_node_visible(
+                        list(src_node.get("labels") or []),
+                        dict(src_node.get("props") or {}),
+                    ):
+                        dec_has_visible_sup.add(did)
+        hidden_decisions = dec_has_any_sup - dec_has_visible_sup
+        if root_label == "Decision" and root_id in hidden_decisions:
+            raise ImpactTargetNotFoundError(
+                f"Entity '{clean_entity}' was not found in workspace '{workspace_id}'."
+            )
 
         # Pick the shortest non-cyclic path per reachable target node
         best_path_by_target: dict[str, tuple[int, dict[str, Any], list[RelationshipPathHop]]] = {}
@@ -161,6 +234,12 @@ class ImpactAnalyzerAgent:
             # Ensure no workspace leak even from custom mocked Neo4j drivers
             if any(
                 (n.get("props") or {}).get("workspace_id") not in (None, workspace_id)
+                for n in nodes
+            ):
+                continue
+            if any(
+                not _source_node_visible(list(n.get("labels") or []), dict(n.get("props") or {}))
+                or str(n["id"]) in hidden_decisions
                 for n in nodes
             ):
                 continue

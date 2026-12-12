@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from agents.acl import AclUserContext, can_view_evidence, normalize_acl_scope
 from agents.embedder.embedder import ChromaVectorRepository
 from agents.embedder.embedding_provider import BaseEmbeddingProvider
 from agents.query_router.schemas import QueryRoutingPlan
@@ -30,6 +31,7 @@ class WorkspaceVectorRetriever:
         *,
         workspace_id: str,
         plan: QueryRoutingPlan,
+        user_acl: AclUserContext | None = None,
         allowed_access_scope: set[str] | None = None,
     ) -> VectorRetrievalResult:
         query_vectors = self.embedding_provider.embed_texts([plan.normalized_query])
@@ -44,6 +46,7 @@ class WorkspaceVectorRetriever:
                 workspace_id=workspace_id,
                 query_embedding=query_vec,
                 n_results=self.config.vector_top_k,
+                user_acl=user_acl,
                 allowed_access_scope=allowed_access_scope,
                 decision_id=dec_id,
             ):
@@ -56,6 +59,7 @@ class WorkspaceVectorRetriever:
             workspace_id=workspace_id,
             query_embedding=query_vec,
             n_results=self.config.vector_top_k,
+            user_acl=user_acl,
             allowed_access_scope=allowed_access_scope,
         ):
             if hit["chunk_id"] not in seen_ids:
@@ -65,6 +69,10 @@ class WorkspaceVectorRetriever:
         formatted: list[VectorChunkHit] = []
         for hit in raw_hits:
             meta = dict(hit.get("metadata") or {})
+            if user_acl is not None and not can_view_evidence(
+                user_acl, meta, workspace_id=workspace_id
+            ):
+                continue
             dist = float(hit.get("distance") or 0.0)
             sim = round(1.0 - dist, 4)
             if sim < self.config.vector_similarity_threshold:
@@ -72,6 +80,15 @@ class WorkspaceVectorRetriever:
 
             dec_ids = json.loads(meta.get("decision_ids_json") or "[]")
             scope = json.loads(meta.get("access_scope_json") or "[]")
+            acl_dict = normalize_acl_scope(
+                {
+                    "visibility": meta.get("visibility"),
+                    "person_ids": json.loads(meta.get("person_ids_json") or "[]"),
+                    "group_ids": json.loads(meta.get("group_ids_json") or "[]"),
+                }
+                if ("visibility" in meta or "person_ids_json" in meta or "group_ids_json" in meta)
+                else scope
+            )
             raw_s = meta.get("raw_start")
             raw_e = meta.get("raw_end")
             clean_s = meta.get("clean_start")
@@ -95,6 +112,7 @@ class WorkspaceVectorRetriever:
                     raw_end=int(raw_e) if raw_e is not None and int(raw_e) > 0 else None,
                     decision_ids=list(dec_ids),
                     access_scope=list(scope),
+                    acl_scope=acl_dict,
                 )
             )
 

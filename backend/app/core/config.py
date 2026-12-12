@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    app_base_url: str = "http://localhost:5173"
+
+    # Invite / Notification Email
+    email_provider: str = "console"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = "noreply@orgmind.local"
+    smtp_use_tls: bool = True
 
     # PostgreSQL
     database_url: str = Field(
@@ -47,13 +57,23 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_access_token_expire_minutes: int = 60
     token_encryption_key: str = ""
+    rate_limit_enabled: bool = True
+    auth_rate_limit_requests: int = 20
+    auth_rate_limit_window_seconds: int = 60
+    invite_rate_limit_requests: int = 20
+    invite_rate_limit_window_seconds: int = 60
 
-    # OAuth Connectors (read-only scopes)
+    # OAuth & Org Connectors (read-only scopes)
     oauth_redirect_base_url: str = "http://localhost:8000"
     slack_client_id: str = ""
     slack_client_secret: str = ""
+    slack_bot_token: str = ""
+    slack_signing_secret: str = ""
     google_client_id: str = ""
     google_client_secret: str = ""
+    google_service_account_json: str = ""
+    google_service_account_file: str = ""
+    google_delegated_subject: str = ""
 
     # Classifier Agent
     classifier_relevance_threshold: float = 0.55

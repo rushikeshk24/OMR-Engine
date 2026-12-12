@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, CheckCircle2, FileText, Hash, Mail, Network, Sparkles, Video } from 'lucide-react';
 import { ApiError, orgMindApi } from '@/api/client';
+import { SetupChecklist } from '@/components/shared/SetupChecklist';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -165,6 +166,16 @@ export function OnboardingPage() {
             Skip to Dashboard
           </Button>
         </div>
+
+        {/* First-run Admin Setup Checklist */}
+        <SetupChecklist
+          hasConnectedSource={Boolean(sources?.some((s) => s.status === 'connected'))}
+          hasConfiguredScope={Boolean(
+            sources?.some((s) => (s.channels_or_labels?.length ?? 0) > 0),
+          )}
+          hasInvitedMembers={false}
+          hasConfiguredPrivacy={Boolean(governance.autoRedactPii)}
+        />
 
         {/* Stepper */}
         <nav aria-label="Setup steps" className="grid grid-cols-3 gap-3">

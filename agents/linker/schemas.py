@@ -56,6 +56,9 @@ class CandidateInput:
     clean_item_id: str
     clean_hash: str
     created_at: str
+    acl_scope: dict[str, Any] = field(
+        default_factory=lambda: {"visibility": "org", "person_ids": [], "group_ids": []}
+    )
 
 
 @dataclass(frozen=True)
