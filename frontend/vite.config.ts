@@ -27,6 +27,7 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/health': spaProxy,
+      '/ai': spaProxy,
       '/auth': spaProxy,
       '/roles': spaProxy,
       '/workspaces': spaProxy,

@@ -154,8 +154,9 @@ external identities become `Person` with `status = external`.
   ----------------------------------- -----------------------------------
   Orchestration                       LangChain + LangGraph
 
-  LLM                                 Claude (extraction, routing,
-                                      synthesis, verification)
+  LLM                                 Ollama (default per §18); optional
+                                      Anthropic Claude, OpenAI GPT,
+                                      Google Gemini
 
   Graph DB                            Neo4j
 
@@ -237,7 +238,9 @@ MEMBER_OF, ABOUT, SUPPORTED_BY, REJECTED, DEPENDS_ON, SUPERSEDES.
 
 ### 11.3 ChromaDB
 
-Collection `org_chunks`, metadata:
+Collection `org_chunks` (legacy 1536d) / versioned
+`org_chunks_v1_<provider>_<model>_<dim>d` per §18.6 (default
+`org_chunks_v1_ollama_nomic_embed_text_768d`), metadata:
 `workspace_id, source, source_id, url, author, timestamp, visibility, person_ids, group_ids, decision_ids`.
 
 ### 11.4 Decision JSON
@@ -412,9 +415,12 @@ capability and availability \| \| GET \| `/ai/settings` \| ADMIN \| Read
 organization AI configuration (never return secret values) \| \| PUT \|
 `/ai/settings` \| ADMIN \| Update defaults, per-capability selections,
 and employee allow-list \| \| POST \| `/ai/providers/{provider}/test` \|
-ADMIN \| Test configured provider connection \| \| GET \| `/ai/usage` \|
-ADMIN \| Usage/latency/error metrics; cost only where reliable data
-exists \|
+ADMIN \| Test configured provider connection \| \| POST \|
+`/ai/embeddings/reindex` \| ADMIN \| Re-index clean items into a new
+versioned Chroma collection \| \| GET \| `/ai/usage` \| ADMIN \|
+Usage/latency/error metrics; cost only where reliable data exists \| \|
+GET / PUT \| `/ai/preferences` \| authenticated \| Read/update caller
+chat model within allow-list \|
 
 Store API keys and provider secrets server-side using encrypted secret
 storage or a deployment secret manager. Never put provider keys in Vite

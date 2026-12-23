@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Play, RefreshCw, RotateCcw } from 'lucide-react';
 import { orgMindApi } from '@/api/client';
+import { ActiveModelBadge } from '@/components/ai/ConnectionHealth';
 import { AgentNode } from '@/components/shared/AgentNode';
 import { ApiErrorState, EmptyState } from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,12 @@ export function AgentsMonitorPage() {
     queryKey: ['pipeline-runs'],
     queryFn: () => orgMindApi.listPipelineRuns(15),
     refetchInterval: 15_000,
+    retry: false,
+  });
+
+  const preferencesQuery = useQuery({
+    queryKey: ['ai-preferences'],
+    queryFn: orgMindApi.getAIPreferences,
     retry: false,
   });
 
@@ -179,12 +186,25 @@ export function AgentsMonitorPage() {
       ) : (
         <>
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-semibold text-foreground">Multi-agent pipeline</h2>
               <span className="font-mono text-xs text-muted-foreground">
                 {data.agents.length} registered stages
               </span>
             </div>
+
+            {preferencesQuery.data?.effective_models && (
+              <div className="flex flex-wrap items-center gap-2">
+                {Object.entries(preferencesQuery.data.effective_models).map(([cap, info]) => (
+                  <ActiveModelBadge
+                    key={cap}
+                    providerId={info.provider_id}
+                    modelId={info.model_id}
+                    labelPrefix={cap.replace('_', ' ')}
+                  />
+                ))}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {data.agents.map((agent, idx) => (

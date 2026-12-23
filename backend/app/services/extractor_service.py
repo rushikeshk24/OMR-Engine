@@ -8,6 +8,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai import (
+    AIProviderError,
+    RegistryExtractionProvider,
+    build_chat_provider,
+)
+from app.ai.agent_bridges import _map_to_agent_error
 from app.core.config import get_settings
 from app.models.decision import DecisionCandidate
 from app.models.governance import AuditLog
@@ -59,12 +65,6 @@ def build_default_provider(
     settings = get_settings()
     provider_name = settings.extractor_provider.strip().lower()
     retries = max_retries if max_retries is not None else settings.extractor_max_retries
-    if provider_name == "anthropic":
-        return AnthropicClaudeProvider(
-            api_key=settings.anthropic_api_key,
-            model_name=model_name or settings.extractor_model,
-            max_retries=retries,
-        )
     if provider_name == "ollama":
         resolved_model = resolve_ollama_model(
             model_name or settings.extractor_model,
@@ -76,24 +76,78 @@ def build_default_provider(
             max_retries=retries,
             timeout_seconds=max(90.0, settings.ollama_timeout_seconds),
         )
-    raise ExtractorProviderError(
-        f"Unsupported extractor_provider '{settings.extractor_provider}'. "
-        "Expected 'anthropic' or 'ollama'."
-    )
+    if provider_name == "anthropic":
+        return AnthropicClaudeProvider(
+            api_key=settings.anthropic_api_key,
+            model_name=model_name or settings.extractor_model,
+            max_retries=retries,
+        )
+    try:
+        chat = build_chat_provider(capability="extraction", settings=settings)
+    except AIProviderError as exc:
+        raise _map_to_agent_error(exc, kind="extractor") from exc
+    if model_name and model_name.strip():
+        chat.model_name = model_name.strip()
+    return RegistryExtractionProvider(chat, max_retries=retries)
+
+
+_ORIG_BUILD_DEFAULT_EXTRACTOR_PROVIDER = build_default_provider
 
 
 class ExtractorService:
     """Persists idempotent, version-aware DecisionCandidate rows for decision-relevant CleanItems."""
 
     @staticmethod
+    def _resolve_provider(
+        db: Session,
+        *,
+        workspace_id: str,
+        model_name: str | None = None,
+        provider: BaseExtractionProvider | None = None,
+    ) -> BaseExtractionProvider:
+        if provider is not None:
+            return provider
+        if build_default_provider is not _ORIG_BUILD_DEFAULT_EXTRACTOR_PROVIDER:
+            return build_default_provider(model_name=model_name)
+        settings = get_settings()
+        try:
+            chat = build_chat_provider(
+                db=db,
+                workspace_id=workspace_id,
+                capability="extraction",
+                settings=settings,
+            )
+        except AIProviderError as exc:
+            raise _map_to_agent_error(exc, kind="extractor") from exc
+        if model_name and model_name.strip():
+            chat.model_name = model_name.strip()
+        return RegistryExtractionProvider(
+            chat,
+            db=db,
+            workspace_id=workspace_id,
+            max_retries=settings.extractor_max_retries,
+        )
+
+    @staticmethod
     def _build_agent(
         *,
+        db: Session | None = None,
+        workspace_id: str | None = None,
         extractor_version: str | None = None,
         model_name: str | None = None,
         provider: BaseExtractionProvider | None = None,
     ) -> ExtractorAgent:
         settings = get_settings()
-        resolved_provider = provider or build_default_provider(model_name=model_name)
+        if provider is not None:
+            resolved_provider = provider
+        elif db is not None and workspace_id is not None:
+            resolved_provider = ExtractorService._resolve_provider(
+                db,
+                workspace_id=workspace_id,
+                model_name=model_name,
+            )
+        else:
+            resolved_provider = build_default_provider(model_name=model_name)
         cfg = ExtractorConfig(
             extractor_version=extractor_version or settings.extractor_version,
             provider_name=resolved_provider.provider_name,
@@ -142,6 +196,8 @@ class ExtractorService:
             )
 
         agent = cls._build_agent(
+            db=db,
+            workspace_id=workspace_id,
             extractor_version=extractor_version,
             model_name=model_name,
             provider=provider,
@@ -312,14 +368,13 @@ class ExtractorService:
 
         settings = get_settings()
         target_version = extractor_version or settings.extractor_version
-        resolved_provider = provider or build_default_provider(model_name=model_name)
+        resolved_provider = cls._resolve_provider(
+            db,
+            workspace_id=workspace_id,
+            model_name=model_name,
+            provider=provider,
+        )
         target_model = model_name or resolved_provider.model_name
-
-        if isinstance(resolved_provider, AnthropicClaudeProvider) and not resolved_provider.api_key:
-            raise ExtractorCredentialsError(
-                "Missing ANTHROPIC_API_KEY. Set ANTHROPIC_API_KEY in .env (see .env.example) "
-                "to run Claude decision extraction."
-            )
 
         if clean_item_ids:
             targets = list(

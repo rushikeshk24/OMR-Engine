@@ -5,9 +5,11 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from alembic import command
-from app.models.decision import Decision
-from app.models.ingestion import RawItem
-from app.models.workspace import Membership, User
+from app.models.decision import Decision, ReviewQueueItem
+from app.models.governance import AuditLog
+from app.models.ingestion import Connection, RawItem, SyncState
+from app.models.pipeline import PipelineRun
+from app.models.workspace import Invitation, Membership, PersonIdentity, User
 from app.security.acl import can_view_decision, resolve_user_acl
 from scripts.seed_demo import DEMO_USERS, seed_demo
 
@@ -79,6 +81,46 @@ def test_seed_demo_from_clean_db_is_idempotent_and_differentiates_user_access(
         assert any("Fernet key rotation" in t for t in marcus_titles)
         assert not any("Fernet key rotation" in t for t in david_titles)
         assert len(elena_titles) > len(david_titles)
+
+        # Workspace-owned connectors, scopes, SyncState, invites, external identities, PipelineRun & AuditLog
+        conns = list(db.scalars(select(Connection).where(Connection.workspace_id == ws_id)).all())
+        assert len(conns) == 4
+        assert all(bool(c.scope) for c in conns)
+        sync_states = list(
+            db.scalars(
+                select(SyncState).where(SyncState.connection_id.in_([c.id for c in conns]))
+            ).all()
+        )
+        assert len(sync_states) == 4
+        assert all(s.status == "completed" for s in sync_states)
+
+        invites = list(db.scalars(select(Invitation).where(Invitation.workspace_id == ws_id)).all())
+        assert {i.email for i in invites} == {
+            "jordan.lee@acmecorp.com",
+            "former.contractor@acmecorp.com",
+        }
+
+        ext_idents = list(
+            db.scalars(
+                select(PersonIdentity).where(
+                    PersonIdentity.workspace_id == ws_id,
+                    PersonIdentity.status == "external",
+                )
+            ).all()
+        )
+        assert len(ext_idents) == 2
+
+        runs = list(db.scalars(select(PipelineRun).where(PipelineRun.workspace_id == ws_id)).all())
+        assert len(runs) == 1
+        assert runs[0].pipeline_status == "completed"
+
+        audits = list(db.scalars(select(AuditLog).where(AuditLog.workspace_id == ws_id)).all())
+        assert len(audits) >= 4
+
+        rq_items = list(
+            db.scalars(select(ReviewQueueItem).where(ReviewQueueItem.workspace_id == ws_id)).all()
+        )
+        assert len(rq_items) >= 1
     finally:
         db.close()
         engine.dispose()

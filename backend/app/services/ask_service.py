@@ -10,8 +10,20 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import (
+    AIProviderError,
+    MissingCredentials,
+    RegistryAnswerProvider,
+    RegistryEmbeddingProvider,
+    RegistrySemanticVerifierProvider,
+    build_chat_provider,
+    build_embedding_provider_from_registry,
+    infer_embedding_dimensions,
+    load_workspace_ai_settings,
+    resolve_capability_selection,
+)
 from app.core.config import get_settings
-from app.db.chroma_client import get_or_create_org_chunks_collection
+from app.db.chroma_client import get_or_create_org_chunks_collection, resolve_chroma_collection_name
 from app.db.neo4j_client import get_neo4j_driver
 from app.models.decision import Decision
 from app.models.governance import AuditLog, QueryLog
@@ -71,7 +83,6 @@ from agents.citation_verifier import (  # noqa: E402
     BaseSemanticVerifierProvider,
     CitationVerifierAgent,
     CitationVerifierConfig,
-    CitationVerifierProviderError,
     ClaimVerificationInput,
     OllamaSemanticVerifierProvider,
     SourceRecordSnapshot,
@@ -81,6 +92,9 @@ from agents.citation_verifier import (  # noqa: E402
 )
 from agents.citation_verifier import (  # noqa: E402
     CitationVerifierOutputError as CitationVerifierOutputError,
+)
+from agents.citation_verifier import (  # noqa: E402
+    CitationVerifierProviderError as CitationVerifierProviderError,
 )
 from agents.embedder import ChromaVectorRepository  # noqa: E402
 from agents.graph_builder import Neo4jGraphRepository  # noqa: E402
@@ -180,12 +194,6 @@ def _build_reasoning_chain(
 def build_default_answer_provider() -> BaseAnswerProvider:
     settings = get_settings()
     provider_name = settings.answer_provider.strip().lower()
-    if provider_name == "anthropic":
-        return AnthropicAnswerProvider(
-            api_key=settings.anthropic_api_key,
-            model_name=settings.answer_model,
-            max_retries=settings.answer_max_retries,
-        )
     if provider_name == "ollama":
         return OllamaAnswerProvider(
             base_url=settings.ollama_base_url,
@@ -193,21 +201,24 @@ def build_default_answer_provider() -> BaseAnswerProvider:
             max_retries=settings.answer_max_retries,
             timeout_seconds=max(90.0, settings.ollama_timeout_seconds),
         )
-    raise AnswerSynthesisError(
-        f"Unsupported answer_provider '{settings.answer_provider}'. "
-        "Expected 'anthropic' or 'ollama'."
-    )
+    if provider_name == "anthropic":
+        return AnthropicAnswerProvider(
+            api_key=settings.anthropic_api_key,
+            model_name=settings.answer_model,
+            max_retries=settings.answer_max_retries,
+        )
+    try:
+        chat = build_chat_provider(capability="answer_synthesis", settings=settings)
+    except AIProviderError as exc:
+        from app.ai.agent_bridges import _map_to_agent_error
+
+        raise _map_to_agent_error(exc, kind="answer") from exc
+    return RegistryAnswerProvider(chat, max_retries=settings.answer_max_retries)
 
 
 def build_default_verifier_provider() -> BaseSemanticVerifierProvider:
     settings = get_settings()
     provider_name = settings.citation_verifier_provider.strip().lower()
-    if provider_name == "anthropic":
-        return AnthropicSemanticVerifierProvider(
-            api_key=settings.anthropic_api_key,
-            model_name=settings.citation_verifier_model,
-            max_retries=settings.citation_verifier_max_retries,
-        )
     if provider_name == "ollama":
         return OllamaSemanticVerifierProvider(
             base_url=settings.ollama_base_url,
@@ -217,10 +228,27 @@ def build_default_verifier_provider() -> BaseSemanticVerifierProvider:
             max_retries=settings.citation_verifier_max_retries,
             timeout_seconds=settings.ollama_timeout_seconds,
         )
-    raise CitationVerifierProviderError(
-        f"Unsupported citation_verifier_provider '{settings.citation_verifier_provider}'. "
-        "Expected 'anthropic' or 'ollama'."
+    if provider_name == "anthropic":
+        return AnthropicSemanticVerifierProvider(
+            api_key=settings.anthropic_api_key,
+            model_name=settings.citation_verifier_model,
+            max_retries=settings.citation_verifier_max_retries,
+        )
+    try:
+        chat = build_chat_provider(capability="citation_verification", settings=settings)
+    except AIProviderError as exc:
+        from app.ai.agent_bridges import _map_to_agent_error
+
+        raise _map_to_agent_error(exc, kind="verifier") from exc
+    return RegistrySemanticVerifierProvider(
+        chat, max_retries=settings.citation_verifier_max_retries
     )
+
+
+_ORIG_BUILD_DEFAULT_ANSWER_PROVIDER = build_default_answer_provider
+_ORIG_BUILD_DEFAULT_VERIFIER_PROVIDER = build_default_verifier_provider
+_ORIG_BUILD_DEFAULT_EMBEDDING_PROVIDER = build_default_embedding_provider
+_ORIG_GET_OR_CREATE_COLLECTION = get_or_create_org_chunks_collection
 
 
 class AskService:
@@ -294,10 +322,14 @@ class AskService:
         db: Session,
         *,
         workspace_id: str,
+        user: User | None = None,
+        requested_provider: str | None = None,
+        requested_model: str | None = None,
         router_provider: BaseQueryRouterProvider | None = None,
         allow_rule_router_fallback: bool | None = None,
     ) -> None:
         """Validate workspace existence and required router credentials before opening SSE stream."""
+        del cls
         if db.get(Workspace, workspace_id) is None:
             raise AskNotFoundError(f"Workspace '{workspace_id}' not found")
         if router_provider is None:
@@ -307,6 +339,19 @@ class AskService:
                 if allow_rule_router_fallback is not None
                 else settings.query_router_allow_rule_fallback
             )
+            ws_ai = load_workspace_ai_settings(db, workspace_id)
+            if ws_ai is not None or requested_provider or requested_model:
+                if not allow_fb:
+                    build_chat_provider(
+                        db=db,
+                        workspace_id=workspace_id,
+                        capability="query_routing",
+                        user_id=user.id if user else None,
+                        requested_provider=requested_provider,
+                        requested_model=requested_model,
+                        settings=settings,
+                    )
+                return
             router_provider_name = settings.query_router_provider.strip().lower()
             if (
                 router_provider_name == "anthropic"
@@ -324,6 +369,14 @@ class AskService:
             ):
                 raise QueryRouterCredentialsError(
                     "Missing OLLAMA_BASE_URL. Set OLLAMA_BASE_URL in .env to run query routing with Ollama."
+                )
+            if router_provider_name in {"openai", "gemini"} and not allow_fb:
+                build_chat_provider(
+                    db=db,
+                    workspace_id=workspace_id,
+                    capability="query_routing",
+                    user_id=user.id if user else None,
+                    settings=settings,
                 )
 
     @classmethod
@@ -345,6 +398,8 @@ class AskService:
         chroma_collection: Any = None,
         allow_rule_router_fallback: bool | None = None,
         explicit_claims: list[ClaimVerificationInput] | None = None,
+        requested_provider: str | None = None,
+        requested_model: str | None = None,
         emit: Callable[[str, Any], None] | None = None,
         cancel_event: threading.Event | None = None,
     ) -> AskResponse:
@@ -385,6 +440,8 @@ class AskService:
             actor_user_id=user.id if user else None,
             provider=router_provider,
             allow_rule_fallback=allow_rule_router_fallback,
+            requested_provider=requested_provider,
+            requested_model=requested_model,
         )
         req_obj = (
             route_resp.reasoning_requirements
@@ -436,10 +493,47 @@ class AskService:
 
         vector_ret = None
         if "vector" in plan.required_retrieval_sources:
-            resolved_emb_provider = embedding_provider or build_default_embedding_provider()
-            chroma_repo = ChromaVectorRepository(
-                collection=chroma_collection or get_or_create_org_chunks_collection()
-            )
+            if embedding_provider is not None:
+                resolved_emb_provider = embedding_provider
+            elif build_default_embedding_provider is not _ORIG_BUILD_DEFAULT_EMBEDDING_PROVIDER:
+                resolved_emb_provider = build_default_embedding_provider()
+            else:
+                ws_ai_emb = load_workspace_ai_settings(db, workspace_id)
+                if ws_ai_emb is None and settings.embedding_provider.strip().lower() == "voyage":
+                    resolved_emb_provider = build_default_embedding_provider()
+                else:
+                    resolved_emb_provider = RegistryEmbeddingProvider(
+                        build_embedding_provider_from_registry(
+                            db=db, workspace_id=workspace_id, settings=settings
+                        ),
+                        db=db,
+                        workspace_id=workspace_id,
+                        user_id=user.id if user else None,
+                    )
+
+            if chroma_collection is not None:
+                target_col = chroma_collection
+            elif get_or_create_org_chunks_collection is not _ORIG_GET_OR_CREATE_COLLECTION:
+                target_col = get_or_create_org_chunks_collection()
+            else:
+                ws_ai_col = load_workspace_ai_settings(db, workspace_id)
+                emb_p, emb_m = resolve_capability_selection(
+                    db, workspace_id=workspace_id, capability="embeddings", settings=settings
+                )
+                emb_d = infer_embedding_dimensions(emb_p, emb_m, settings)
+                col_name = (
+                    (ws_ai_col.active_embedding_collection if ws_ai_col else None)
+                    or resolve_chroma_collection_name(
+                        settings, provider_name=emb_p, model_name=emb_m, dimensions=emb_d
+                    )
+                )
+                target_col = get_or_create_org_chunks_collection(
+                    collection_name=col_name,
+                    provider_name=emb_p,
+                    model_name=emb_m,
+                    dimensions=emb_d,
+                )
+            chroma_repo = ChromaVectorRepository(collection=target_col)
             vector_ret = WorkspaceVectorRetriever(
                 repository=chroma_repo,
                 embedding_provider=resolved_emb_provider,
@@ -557,7 +651,32 @@ class AskService:
         )
 
         # 5. Synthesize grounded answer (streams incremental tokens only if provider supports it)
-        resolved_ans_provider = answer_provider or build_default_answer_provider()
+        if answer_provider is not None:
+            resolved_ans_provider = answer_provider
+        elif build_default_answer_provider is not _ORIG_BUILD_DEFAULT_ANSWER_PROVIDER and not (
+            requested_provider or requested_model
+        ):
+            resolved_ans_provider = build_default_answer_provider()
+        else:
+            try:
+                ans_chat = build_chat_provider(
+                    db=db,
+                    workspace_id=workspace_id,
+                    capability="answer_synthesis",
+                    user_id=user.id if user else None,
+                    requested_provider=requested_provider,
+                    requested_model=requested_model,
+                    settings=settings,
+                )
+            except MissingCredentials as exc:
+                raise AnswerSynthesisCredentialsError(str(exc)) from exc
+            resolved_ans_provider = RegistryAnswerProvider(
+                ans_chat,
+                db=db,
+                workspace_id=workspace_id,
+                user_id=user.id if user else None,
+                max_retries=settings.answer_max_retries,
+            )
         can_stream_tokens = bool(
             emit is not None
             and getattr(resolved_ans_provider, "supports_token_streaming", False)
@@ -612,7 +731,32 @@ class AskService:
             effective_scope=effective_scope,
             user_acl=user_acl,
         )
-        resolved_ver_provider = verifier_provider or build_default_verifier_provider()
+        if verifier_provider is not None:
+            resolved_ver_provider = verifier_provider
+        elif build_default_verifier_provider is not _ORIG_BUILD_DEFAULT_VERIFIER_PROVIDER and not (
+            requested_provider or requested_model
+        ):
+            resolved_ver_provider = build_default_verifier_provider()
+        else:
+            try:
+                ver_chat = build_chat_provider(
+                    db=db,
+                    workspace_id=workspace_id,
+                    capability="citation_verification",
+                    user_id=user.id if user else None,
+                    requested_provider=requested_provider,
+                    requested_model=requested_model,
+                    settings=settings,
+                )
+            except MissingCredentials as exc:
+                raise CitationVerifierCredentialsError(str(exc)) from exc
+            resolved_ver_provider = RegistrySemanticVerifierProvider(
+                ver_chat,
+                db=db,
+                workspace_id=workspace_id,
+                user_id=user.id if user else None,
+                max_retries=settings.citation_verifier_max_retries,
+            )
         ver_cfg = CitationVerifierConfig(
             verifier_version=settings.citation_verifier_version,
             provider_name=resolved_ver_provider.provider_name,
@@ -859,6 +1003,8 @@ class AskService:
         chroma_collection: Any = None,
         allow_rule_router_fallback: bool | None = None,
         explicit_claims: list[ClaimVerificationInput] | None = None,
+        requested_provider: str | None = None,
+        requested_model: str | None = None,
     ) -> AskResponse:
         return cls._execute_pipeline(
             db,
@@ -876,6 +1022,8 @@ class AskService:
             chroma_collection=chroma_collection,
             allow_rule_router_fallback=allow_rule_router_fallback,
             explicit_claims=explicit_claims,
+            requested_provider=requested_provider,
+            requested_model=requested_model,
         )
 
 

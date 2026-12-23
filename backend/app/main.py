@@ -10,6 +10,7 @@ from app.db.chroma_client import get_or_create_org_chunks_collection
 from app.db.neo4j_client import ensure_neo4j_constraints
 from app.db.postgres import get_session_factory
 from app.routers import (
+    ai,
     ask,
     auth,
     classification,
@@ -94,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(query_router.router)
     app.include_router(ask.router)
     app.include_router(impact.router)
+    app.include_router(ai.router)
 
     return app
 

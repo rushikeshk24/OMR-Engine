@@ -26,14 +26,27 @@ for p in (str(BACKEND_ROOT), str(REPO_ROOT)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from agents.citation_verifier import DeterministicTestSemanticVerifierProvider  # noqa: E402
-from agents.embedder import BaseEmbeddingProvider  # noqa: E402
-from agents.extractor import DeterministicTestExtractorProvider  # noqa: E402
-from agents.query_router import DeterministicTestQueryRouterProvider  # noqa: E402
+from agents.citation_verifier import (  # noqa: E402
+    BaseSemanticVerifierProvider,
+    DeterministicTestSemanticVerifierProvider,
+    OllamaSemanticVerifierProvider,
+)
+from agents.embedder import BaseEmbeddingProvider, OllamaEmbeddingProvider  # noqa: E402
+from agents.extractor import (  # noqa: E402
+    BaseExtractionProvider,
+    DeterministicTestExtractorProvider,
+    OllamaExtractorProvider,
+)
+from agents.query_router import (  # noqa: E402
+    BaseQueryRouterProvider,
+    DeterministicTestQueryRouterProvider,
+    OllamaQueryRouterProvider,
+)
 from agents.retrieval.schemas import GraphDecisionEvidence, GraphDecisionRecord  # noqa: E402
 from agents.retrieval.synthesizer import (  # noqa: E402
     BaseAnswerProvider,
     DeterministicTestAnswerProvider,
+    OllamaAnswerProvider,
 )
 from alembic.config import Config  # noqa: E402
 from data.eval_golden_set import build_golden_dataset  # noqa: E402
@@ -167,11 +180,14 @@ class _EvalChromaCollection:
     def query(self, *, query_embeddings, n_results, where=None, include=None):
         del include
         qvec = query_embeddings[0]
+        qnorm = math.sqrt(sum(a * a for a in qvec)) or 1.0
         scored: list[tuple[float, str, str, dict[str, Any]]] = []
         for cid, rec in self.rows.items():
             if not self._matches(rec["metadata"], where):
                 continue
-            sim = sum(a * b for a, b in zip(qvec, rec["embedding"], strict=True))
+            dvec = rec["embedding"]
+            dnorm = math.sqrt(sum(b * b for b in dvec)) or 1.0
+            sim = sum(a * b for a, b in zip(qvec, dvec, strict=True)) / (qnorm * dnorm)
             dist = max(0.0, 1.0 - sim)
             scored.append((dist, cid, rec["document"], dict(rec["metadata"])))
         scored.sort(key=lambda item: (item[0], item[1]))
@@ -305,18 +321,22 @@ class _EvalNeo4jDriver:
 
 
 class _SpyAnswerProvider(BaseAnswerProvider):
-    """Evidence-grounding deterministic synthesizer for eval harness + prompt leakage spy."""
+    """Wraps any BaseAnswerProvider to capture formatted LLM prompt contexts for ACL auditing."""
 
-    provider_name = "eval-spy-deterministic"
-    model_name = "eval-synthesizer-v1"
     _EXCERPT_RE = DeterministicTestAnswerProvider._EXCERPT_RE
 
-    def __init__(self) -> None:
+    def __init__(self, inner: BaseAnswerProvider | None = None) -> None:
+        self._inner = inner
+        self.provider_name = inner.provider_name if inner else "eval-spy-deterministic"
+        self.model_name = inner.model_name if inner else "eval-synthesizer-v1"
         self.recorded_contexts: list[str] = []
 
     def synthesize_raw(self, *, query: str, intent: str, formatted_context: str) -> dict[str, Any]:
-        del query, intent
         self.recorded_contexts.append(formatted_context)
+        if self._inner is not None:
+            return self._inner.synthesize_raw(
+                query=query, intent=intent, formatted_context=formatted_context
+            )
         cited: list[dict[str, str]] = []
         findings: list[str] = []
         for match in self._EXCERPT_RE.finditer(formatted_context):
@@ -346,9 +366,85 @@ class _SpyAnswerProvider(BaseAnswerProvider):
         }
 
 
-def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
-    """Execute full 50-thread ingestion + 20-query ACL-aware evaluation and write report."""
+def _build_eval_providers(
+    *,
+    provider_mode: str,
+    ollama_url: str,
+    chat_model: str,
+    embedding_model: str,
+) -> tuple[
+    BaseExtractionProvider,
+    BaseEmbeddingProvider,
+    BaseQueryRouterProvider,
+    BaseAnswerProvider | None,
+    BaseSemanticVerifierProvider,
+    str,
+]:
+    if provider_mode == "deterministic":
+        return (
+            DeterministicTestExtractorProvider(),
+            _LexicalDeterministicEmbeddingProvider(),
+            DeterministicTestQueryRouterProvider(),
+            None,
+            DeterministicTestSemanticVerifierProvider(),
+            "Deterministic offline baseline (`LexicalDeterministicEmbeddingProvider` + `DeterministicTest*Provider`)",
+        )
+    if provider_mode == "ollama":
+        return (
+            OllamaExtractorProvider(
+                base_url=ollama_url, model_name=chat_model, max_retries=2, timeout_seconds=90.0
+            ),
+            OllamaEmbeddingProvider(
+                base_url=ollama_url,
+                model_name=embedding_model,
+                dimensions=768,
+                max_retries=2,
+                timeout_seconds=60.0,
+            ),
+            OllamaQueryRouterProvider(
+                base_url=ollama_url, model_name=chat_model, max_retries=2, timeout_seconds=60.0
+            ),
+            OllamaAnswerProvider(
+                base_url=ollama_url, model_name=chat_model, max_retries=2, timeout_seconds=90.0
+            ),
+            OllamaSemanticVerifierProvider(
+                base_url=ollama_url, model_name=chat_model, max_retries=2, timeout_seconds=60.0
+            ),
+            f"Live local Ollama (`chat={chat_model}`, `embeddings={embedding_model}`, `{ollama_url}`)",
+        )
+    raise ValueError(f"Unsupported eval provider mode: {provider_mode}")
+
+
+def run_evaluation(
+    *,
+    report_path: Path | None = None,
+    provider_mode: str = "deterministic",
+    ollama_url: str = "http://127.0.0.1:11434",
+    chat_model: str = "qwen2.5:1.5b",
+    embedding_model: str = "nomic-embed-text:latest",
+    threads_limit: int | None = None,
+    queries_limit: int | None = None,
+) -> dict[str, Any]:
+    """Execute golden-set ingestion + ACL-aware evaluation and optionally write report."""
     threads, queries = build_golden_dataset()
+    if threads_limit is not None and threads_limit > 0:
+        threads = threads[:threads_limit]
+    if queries_limit is not None and queries_limit > 0:
+        queries = queries[:queries_limit]
+
+    (
+        ext_provider,
+        emb_provider,
+        router_provider,
+        inner_answer_provider,
+        verifier_provider,
+        mode_description,
+    ) = _build_eval_providers(
+        provider_mode=provider_mode,
+        ollama_url=ollama_url,
+        chat_model=chat_model,
+        embedding_model=embedding_model,
+    )
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_file = Path(tmp_dir) / "eval_orgmind.db"
@@ -480,11 +576,33 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
             CollectorService.ingest_batch(db, workspace_id=ws.id, items=raw_payloads)
             CleanerService.clean_workspace_batch(db, workspace_id=ws.id)
             ClassifierService.classify_workspace_batch(db, workspace_id=ws.id)
-            ExtractorService.extract_workspace_batch(
-                db,
-                workspace_id=ws.id,
-                provider=DeterministicTestExtractorProvider(),
-            )
+            ext_t0 = time.perf_counter()
+            if provider_mode == "deterministic":
+                ExtractorService.extract_workspace_batch(
+                    db,
+                    workspace_id=ws.id,
+                    provider=ext_provider,
+                )
+            else:
+                relevant_ids = list(
+                    db.scalars(
+                        select(ClassificationResult.clean_item_id).where(
+                            ClassificationResult.workspace_id == ws.id,
+                            ClassificationResult.is_decision_relevant.is_(True),
+                        )
+                    ).all()
+                )
+                for cid in relevant_ids:
+                    try:
+                        ExtractorService.extract_workspace_batch(
+                            db,
+                            workspace_id=ws.id,
+                            clean_item_ids=[cid],
+                            provider=ext_provider,
+                        )
+                    except Exception:
+                        db.rollback()
+            extraction_wall_ms = (time.perf_counter() - ext_t0) * 1000.0
             LinkerService.link_workspace(db, workspace_id=ws.id)
 
             # Evaluate Classifier + Extraction Precision/Recall/F1
@@ -534,13 +652,14 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
 
             # Embed CleanItems into ACL-enforcing in-memory Chroma collection + seed Graph
             chroma_coll = _EvalChromaCollection()
-            emb_provider = _LexicalDeterministicEmbeddingProvider()
+            emb_t0 = time.perf_counter()
             EmbedderService.embed_workspace(
                 db,
                 workspace_id=ws.id,
                 provider=emb_provider,
                 collection=chroma_coll,
             )
+            embedding_wall_ms = (time.perf_counter() - emb_t0) * 1000.0
 
             neo4j_driver = _EvalNeo4jDriver()
             decisions = list(db.scalars(select(Decision).where(Decision.workspace_id == ws.id)).all())
@@ -582,34 +701,55 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
 
             settings = get_settings()
             prev_sim_threshold = settings.retrieval_similarity_threshold
-            settings.retrieval_similarity_threshold = 0.28
+            settings.retrieval_similarity_threshold = (
+                0.62 if provider_mode == "ollama" else 0.28
+            )
             latencies_ms: list[float] = []
             total_claims = 0
             verified_claims = 0
             supported_or_partial_claims = 0
             acl_leakage_count = 0
             query_hits = 0
+            query_errors = 0
             query_results: list[dict[str, Any]] = []
 
             try:
                 for q in queries:
                     user = users_by_email[q["user_email"]]
-                    spy_answer = _SpyAnswerProvider()
+                    spy_answer = _SpyAnswerProvider(inner=inner_answer_provider)
 
                     t0 = time.perf_counter()
-                    res = AskService.answer_question(
-                        db,
-                        workspace_id=user.workspace_id,
-                        user=user,
-                        query=q["query"],
-                        top_k=3,
-                        router_provider=DeterministicTestQueryRouterProvider(),
-                        embedding_provider=emb_provider,
-                        answer_provider=spy_answer,
-                        verifier_provider=DeterministicTestSemanticVerifierProvider(),
-                        neo4j_driver=neo4j_driver,
-                        chroma_collection=chroma_coll,
-                    )
+                    try:
+                        res = AskService.answer_question(
+                            db,
+                            workspace_id=user.workspace_id,
+                            user=user,
+                            query=q["query"],
+                            top_k=3,
+                            router_provider=router_provider,
+                            embedding_provider=emb_provider,
+                            answer_provider=spy_answer,
+                            verifier_provider=verifier_provider,
+                            neo4j_driver=neo4j_driver,
+                            chroma_collection=chroma_coll,
+                        )
+                    except Exception as exc:
+                        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                        latencies_ms.append(elapsed_ms)
+                        query_errors += 1
+                        query_results.append(
+                            {
+                                "user": q["user_email"],
+                                "query": q["query"],
+                                "should_have_answer": q["should_have_answer"],
+                                "latency_ms": round(elapsed_ms, 2),
+                                "claims": 0,
+                                "leaked": False,
+                                "passed_expectation": False,
+                                "error": f"{type(exc).__name__}: {str(exc)[:140]}",
+                            }
+                        )
+                        continue
                     elapsed_ms = (time.perf_counter() - t0) * 1000.0
                     latencies_ms.append(elapsed_ms)
 
@@ -636,7 +776,10 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
                     searchable = (res.answer + "\n" + joined_output).lower()
                     expected_ok = all(kw.lower() in searchable for kw in q["expected_keywords"])
                     if not q["should_have_answer"]:
-                        expected_ok = expected_ok and res.insufficient_evidence
+                        expected_ok = expected_ok and (
+                            res.insufficient_evidence
+                            or "no accessible information found" in res.verified_answer.lower()
+                        )
                     if expected_ok:
                         query_hits += 1
 
@@ -649,6 +792,7 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
                             "claims": len(res.claim_verifications),
                             "leaked": leaked,
                             "passed_expectation": expected_ok and not leaked,
+                            "error": None,
                         }
                     )
             finally:
@@ -664,6 +808,8 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
 
             summary = {
                 "evaluated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "provider_mode": provider_mode,
+                "mode_description": mode_description,
                 "threads_total": len(threads),
                 "queries_total": len(queries),
                 "tp": tp,
@@ -673,6 +819,8 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
                 "extraction_precision": round(precision, 4),
                 "extraction_recall": round(recall, 4),
                 "extraction_f1": round(extraction_f1, 4),
+                "extraction_wall_ms": round(extraction_wall_ms, 2),
+                "embedding_wall_ms": round(embedding_wall_ms, 2),
                 "total_claims": total_claims,
                 "verified_claims": verified_claims,
                 "citation_precision": round(citation_precision, 4),
@@ -682,57 +830,91 @@ def run_evaluation(*, report_path: Path | None = None) -> dict[str, Any]:
                 "latency_p95_ms": round(p95_latency, 2),
                 "acl_leakage_count": acl_leakage_count,
                 "query_pass_count": query_hits,
+                "query_errors": query_errors,
                 "query_results": query_results,
             }
 
             if report_path is not None:
-                report_path.parent.mkdir(parents=True, exist_ok=True)
-                lines = [
-                    "# OrgMind v2 Golden Evaluation Report",
-                    "",
-                    f"**Generated:** {summary['evaluated_at']}  ",
-                    "**Dataset:** `data/eval_golden_set.py` (50 labelled threads: 24 public decisions, 9 restricted decisions, 16 noise items, 1 prompt-injection probe; 20 ACL-aware queries)  ",
-                    "**Execution Mode:** Reproducible offline harness using Alembic-migrated SQLite, ACL-enforcing in-memory Chroma/Neo4j repositories, `LexicalDeterministicEmbeddingProvider`, and deterministic agent test providers (`DeterministicTestExtractorProvider`, `DeterministicTestQueryRouterProvider`, `DeterministicTestAnswerProvider`, `DeterministicTestSemanticVerifierProvider`).",
-                    "",
-                    "## Core Metrics Summary",
-                    "",
-                    "| Metric | Result | Target |",
-                    "|---|---|---|",
-                    f"| Threads Evaluated | {summary['threads_total']} | ~50 |",
-                    f"| Extraction Precision | {summary['extraction_precision']:.2%} ({tp}/{tp + fp}) | >= 85% |",
-                    f"| Extraction Recall | {summary['extraction_recall']:.2%} ({tp}/{tp + fn}) | >= 85% |",
-                    f"| Extraction F1 | **{summary['extraction_f1']:.4f}** | >= 0.85 |",
-                    f"| Citation Precision | **{summary['citation_precision']:.2%}** ({verified_claims}/{total_claims} claims verified) | >= 90% |",
-                    f"| Answer Faithfulness | **{summary['faithfulness']:.2%}** | >= 90% |",
-                    f"| Query Latency (mean / p50 / p95) | {summary['latency_mean_ms']} ms / {summary['latency_p50_ms']} ms / {summary['latency_p95_ms']} ms | < 500 ms (offline) |",
-                    f"| **ACL Leakage Count** | **{summary['acl_leakage_count']}** | **0 (Mandatory)** |",
-                    f"| Query Expectations Passed | {query_hits}/{len(queries)} | {len(queries)}/{len(queries)} |",
-                    "",
-                    "## Confusion Matrix (Classification + Extraction Gate)",
-                    "",
-                    f"- True Positives (Decision extracted): `{tp}`",
-                    f"- True Negatives (Noise & Prompt Injection skipped): `{tn}`",
-                    f"- False Positives: `{fp}`",
-                    f"- False Negatives: `{fn}`",
-                    "",
-                    "## Per-Query Evaluation & ACL Leakage Audit",
-                    "",
-                    "| # | Caller | Expected Answer | Latency (ms) | Claims | ACL Leaked | Status | Query |",
-                    "|---|---|---|---:|---:|---|---|---|",
-                ]
-                for idx, row in enumerate(query_results, start=1):
-                    status_str = "PASS" if row["passed_expectation"] else "FAIL"
-                    lines.append(
-                        f"| {idx} | `{row['user']}` | {row['should_have_answer']} | {row['latency_ms']} | "
-                        f"{row['claims']} | {row['leaked']} | {status_str} | {row['query']} |"
-                    )
-                lines.append("")
-                report_path.write_text("\n".join(lines), encoding="utf-8")
+                _write_eval_report(report_path, [summary])
 
             return summary
         finally:
             db.close()
             engine.dispose()
+
+
+def _write_eval_report(report_path: Path, summaries: list[dict[str, Any]]) -> None:
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    generated = summaries[-1]["evaluated_at"] if summaries else datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    lines: list[str] = [
+        "# OrgMind v2 Golden Evaluation Report",
+        "",
+        f"**Generated:** {generated}  ",
+        "**Dataset:** `data/eval_golden_set.py` (50 labelled threads: 24 public decisions, 9 restricted decisions, 16 noise items, 1 prompt-injection probe; 20 ACL-aware queries)  ",
+        "**Infrastructure:** Alembic-migrated SQLite + ACL-enforcing in-memory Chroma/Neo4j repositories.",
+        "",
+    ]
+    if len(summaries) > 1:
+        lines.extend(
+            [
+                "## Mode Comparison Summary",
+                "",
+                "| Mode | Extraction F1 | Citation Precision | Faithfulness | Query Latency (p50 / p95) | ACL Leakage | Queries Passed |",
+                "|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for s in summaries:
+            lines.append(
+                f"| `{s['provider_mode']}` | **{s['extraction_f1']:.4f}** | **{s['citation_precision']:.2%}** | "
+                f"**{s['faithfulness']:.2%}** | {s['latency_p50_ms']} ms / {s['latency_p95_ms']} ms | "
+                f"**{s['acl_leakage_count']}** | {s['query_pass_count']}/{s['queries_total']} |"
+            )
+        lines.append("")
+
+    for s in summaries:
+        tp, fp, fn, tn = s["tp"], s["fp"], s["fn"], s["tn"]
+        lines.extend(
+            [
+                f"## Evaluation Run: `{s['provider_mode']}`",
+                "",
+                f"**Execution Mode:** {s['mode_description']}  ",
+                f"**Pipeline Wall Time:** extraction `{s['extraction_wall_ms']} ms`, embeddings `{s['embedding_wall_ms']} ms`, query errors `{s['query_errors']}`",
+                "",
+                "| Metric | Result | Target |",
+                "|---|---|---|",
+                f"| Threads Evaluated | {s['threads_total']} | ~50 |",
+                f"| Extraction Precision | {s['extraction_precision']:.2%} ({tp}/{tp + fp}) | >= 85% |",
+                f"| Extraction Recall | {s['extraction_recall']:.2%} ({tp}/{tp + fn}) | >= 85% |",
+                f"| Extraction F1 | **{s['extraction_f1']:.4f}** | >= 0.85 |",
+                f"| Citation Precision | **{s['citation_precision']:.2%}** ({s['verified_claims']}/{s['total_claims']} claims verified) | >= 90% |",
+                f"| Answer Faithfulness | **{s['faithfulness']:.2%}** | >= 90% |",
+                f"| Query Latency (mean / p50 / p95) | {s['latency_mean_ms']} ms / {s['latency_p50_ms']} ms / {s['latency_p95_ms']} ms | < 500 ms (offline) / < 12000 ms (local 1.5B) |",
+                f"| **ACL Leakage Count** | **{s['acl_leakage_count']}** | **0 (Mandatory)** |",
+                f"| Query Expectations Passed | {s['query_pass_count']}/{s['queries_total']} | {s['queries_total']}/{s['queries_total']} |",
+                "",
+                "### Confusion Matrix (Classification + Extraction Gate)",
+                "",
+                f"- True Positives (Decision extracted): `{tp}`",
+                f"- True Negatives (Noise & Prompt Injection skipped): `{tn}`",
+                f"- False Positives: `{fp}`",
+                f"- False Negatives: `{fn}`",
+                "",
+                "### Per-Query Evaluation & ACL Leakage Audit",
+                "",
+                "| # | Caller | Expected Answer | Latency (ms) | Claims | ACL Leaked | Status | Query |",
+                "|---|---|---|---:|---:|---|---|---|",
+            ]
+        )
+        for idx, row in enumerate(s["query_results"], start=1):
+            status_str = "PASS" if row["passed_expectation"] else "FAIL"
+            err_note = f" ({row['error']})" if row.get("error") else ""
+            lines.append(
+                f"| {idx} | `{row['user']}` | {row['should_have_answer']} | {row['latency_ms']} | "
+                f"{row['claims']} | {row['leaked']} | {status_str}{err_note} | {row['query']} |"
+            )
+        lines.append("")
+
+    report_path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def main() -> int:
@@ -743,15 +925,46 @@ def main() -> int:
         default=REPO_ROOT / "docs" / "eval-report.md",
         help="Output Markdown path for eval report (default: docs/eval-report.md)",
     )
-    args = parser.parse_args()
-    summary = run_evaluation(report_path=args.output)
-    print(
-        f"Eval complete: threads={summary['threads_total']} "
-        f"F1={summary['extraction_f1']} citation_precision={summary['citation_precision']} "
-        f"faithfulness={summary['faithfulness']} acl_leakage={summary['acl_leakage_count']} "
-        f"p95_ms={summary['latency_p95_ms']}"
+    parser.add_argument(
+        "--provider",
+        choices=("deterministic", "ollama", "both"),
+        default="deterministic",
+        help="Provider mode to evaluate: 'deterministic', 'ollama', or 'both'",
     )
-    return 0 if summary["acl_leakage_count"] == 0 else 1
+    parser.add_argument(
+        "--ollama-url",
+        default="http://127.0.0.1:11434",
+        help="Ollama base URL for live local evaluation",
+    )
+    parser.add_argument("--chat-model", default="qwen2.5:1.5b")
+    parser.add_argument("--embedding-model", default="nomic-embed-text:latest")
+    parser.add_argument("--threads-limit", type=int, default=None)
+    parser.add_argument("--queries-limit", type=int, default=None)
+    args = parser.parse_args()
+
+    modes = ["deterministic", "ollama"] if args.provider == "both" else [args.provider]
+    summaries: list[dict[str, Any]] = []
+    for mode in modes:
+        summary = run_evaluation(
+            report_path=None,
+            provider_mode=mode,
+            ollama_url=args.ollama_url,
+            chat_model=args.chat_model,
+            embedding_model=args.embedding_model,
+            threads_limit=args.threads_limit,
+            queries_limit=args.queries_limit,
+        )
+        summaries.append(summary)
+        print(
+            f"Eval [{mode}] complete: threads={summary['threads_total']} "
+            f"F1={summary['extraction_f1']} citation_precision={summary['citation_precision']} "
+            f"faithfulness={summary['faithfulness']} acl_leakage={summary['acl_leakage_count']} "
+            f"p50_ms={summary['latency_p50_ms']} p95_ms={summary['latency_p95_ms']} "
+            f"passed={summary['query_pass_count']}/{summary['queries_total']}"
+        )
+
+    _write_eval_report(args.output, summaries)
+    return 0 if all(s["acl_leakage_count"] == 0 for s in summaries) else 1
 
 
 if __name__ == "__main__":

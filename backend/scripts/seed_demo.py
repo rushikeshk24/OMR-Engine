@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -34,9 +34,25 @@ from sqlalchemy import create_engine, select  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
-from app.models.decision import Decision  # noqa: E402
-from app.models.ingestion import Connection  # noqa: E402
-from app.models.workspace import Membership, PersonIdentity, Role, User, Workspace  # noqa: E402
+from app.core.security import hash_invite_token  # noqa: E402
+from app.models.decision import Decision, DecisionCandidate, DecisionLink, ReviewQueueItem  # noqa: E402
+from app.models.governance import AuditLog  # noqa: E402
+from app.models.ingestion import (  # noqa: E402
+    ClassificationResult,
+    CleanItem,
+    Connection,
+    RawItem,
+    SyncState,
+)
+from app.models.pipeline import PipelineRun  # noqa: E402
+from app.models.workspace import (  # noqa: E402
+    Invitation,
+    Membership,
+    PersonIdentity,
+    Role,
+    User,
+    Workspace,
+)
 from app.schemas.ingestion import RawItemIngest  # noqa: E402
 from app.services.classifier_service import ClassifierService  # noqa: E402
 from app.services.cleaner_service import CleanerService  # noqa: E402
@@ -310,30 +326,148 @@ def seed_demo(
         users_by_email[u.email.lower()] = u
     db.commit()
 
-    # Ensure workspace-owned connectors exist cleanly (without raw tokens)
-    for src_type, name, scope_summary in (
-        ("slack", "Slack", "Slack org scope (#vendor-eval, #arch-rfc, #checkout-platform)"),
-        ("gmail", "Gmail", "Google scope (4 users, labels: finance-vendor, gtm-pricing)"),
-        ("drive", "Google Drive", "Google scope (4 users, folder: engineering-rfcs)"),
-        ("meet", "Google Meet", "Workspace Meet transcripts (auto-attendee ACL)"),
-    ):
+    # Ensure workspace-owned connectors, structured scopes, and SyncState exist cleanly (without raw tokens)
+    now = datetime.now(UTC)
+    connector_specs: list[dict[str, Any]] = [
+        {
+            "type": "slack",
+            "name": "Slack",
+            "auth_mode": "bot_token",
+            "scope_summary": "Slack org scope (#vendor-eval, #arch-rfc, #checkout-platform)",
+            "scope": {
+                "channel_ids": ["C04VENDOR", "C04ARCH", "C04CHECKOUT"],
+                "exclude_private": False,
+            },
+            "channels_or_labels": ["#vendor-eval", "#arch-rfc", "#checkout-platform"],
+            "items_ingested": 4,
+        },
+        {
+            "type": "gmail",
+            "name": "Gmail",
+            "auth_mode": "org_delegated",
+            "scope_summary": "Google scope (4 users, labels: finance-vendor, gtm-pricing)",
+            "scope": {
+                "users": [u["email"].lower() for u in DEMO_USERS],
+                "gmail_labels": ["finance-vendor", "gtm-pricing", "security-compliance"],
+                "exclude_private": True,
+            },
+            "channels_or_labels": ["finance-vendor", "gtm-pricing", "security-compliance"],
+            "items_ingested": 4,
+        },
+        {
+            "type": "drive",
+            "name": "Google Drive",
+            "auth_mode": "org_delegated",
+            "scope_summary": "Google scope (4 users, folder: engineering-rfcs)",
+            "scope": {
+                "users": [u["email"].lower() for u in DEMO_USERS],
+                "drive_folders": ["engineering-rfcs"],
+                "include_meet_transcripts": True,
+            },
+            "channels_or_labels": ["engineering-rfcs"],
+            "items_ingested": 4,
+        },
+        {
+            "type": "meet",
+            "name": "Google Meet",
+            "auth_mode": "org_delegated",
+            "scope_summary": "Workspace Meet transcripts (auto-attendee ACL)",
+            "scope": {
+                "users": [u["email"].lower() for u in DEMO_USERS],
+                "include_meet_transcripts": True,
+            },
+            "channels_or_labels": ["eng-leads", "legal-sync", "gtm-ops"],
+            "items_ingested": 4,
+        },
+    ]
+    conn_by_type: dict[str, Connection] = {}
+    for spec in connector_specs:
         conn = db.scalar(
-            select(Connection).where(Connection.workspace_id == ws.id, Connection.type == src_type)
+            select(Connection).where(Connection.workspace_id == ws.id, Connection.type == spec["type"])
         )
         if conn is None:
+            conn = Connection(
+                workspace_id=ws.id,
+                type=spec["type"],
+                name=spec["name"],
+                owner_type="workspace",
+                connected_by=admin.id,
+                auth_mode=spec["auth_mode"],
+                status="connected",
+                scope_summary=spec["scope_summary"],
+                scope=dict(spec["scope"]),
+                channels_or_labels=list(spec["channels_or_labels"]),
+                items_ingested=spec["items_ingested"],
+                last_sync=now,
+                last_sync_at=now,
+            )
+            db.add(conn)
+            db.flush()
+        else:
+            if not conn.scope:
+                conn.scope = dict(spec["scope"])
+            if not conn.channels_or_labels:
+                conn.channels_or_labels = list(spec["channels_or_labels"])
+            if conn.items_ingested == 0:
+                conn.items_ingested = spec["items_ingested"]
+
+        sync_state = db.scalar(select(SyncState).where(SyncState.connection_id == conn.id))
+        if sync_state is None:
             db.add(
-                Connection(
+                SyncState(
+                    connection_id=conn.id,
+                    cursor=f"demo-{spec['type']}-cursor-v1",
+                    status="completed",
+                    sync_mode="incremental",
+                    last_items_synced=spec["items_ingested"],
+                    last_synced_at=now,
+                    last_error=None,
+                )
+            )
+        conn_by_type[spec["type"]] = conn
+
+    # Seed pending & expired invitations so Members page shows invitation lifecycle immediately
+    for email, role_name, delta, seed_token in (
+        ("jordan.lee@acmecorp.com", "EMPLOYEE", timedelta(days=7), "demo-seed-jordan-invite-2026"),
+        ("former.contractor@acmecorp.com", "EMPLOYEE", timedelta(days=-2), "demo-seed-expired-invite-2026"),
+    ):
+        existing_inv = db.scalar(
+            select(Invitation).where(Invitation.workspace_id == ws.id, Invitation.email == email)
+        )
+        if existing_inv is None:
+            db.add(
+                Invitation(
                     workspace_id=ws.id,
-                    type=src_type,
-                    name=name,
-                    owner_type="workspace",
-                    connected_by=admin.id,
-                    auth_mode="bot_token" if src_type == "slack" else "org_delegated",
-                    status="connected",
-                    scope_summary=scope_summary,
-                    scope={},
-                    last_sync=datetime.now(UTC),
-                    last_sync_at=datetime.now(UTC),
+                    email=email,
+                    role=role_name,
+                    token_hash=hash_invite_token(seed_token),
+                    expires_at=now + delta,
+                    invited_by=admin.id,
+                )
+            )
+
+    # Seed unmatched external identities so Identity Mapping page can demonstrate manual linking
+    for provider, ext_id, ext_email, display_name, pid in (
+        ("slack", "U_DEVON_BROOKS", "devon.brooks@acmecorp.com", "Devon Brooks", "ext_devon_brooks"),
+        ("meet", "advisor@vendorx-eval.io", "advisor@vendorx-eval.io", "Vendor X Solutions Architect", "ext_vendorx_advisor"),
+    ):
+        existing_ident = db.scalar(
+            select(PersonIdentity).where(
+                PersonIdentity.workspace_id == ws.id,
+                PersonIdentity.provider == provider,
+                PersonIdentity.external_id == ext_id,
+            )
+        )
+        if existing_ident is None:
+            db.add(
+                PersonIdentity(
+                    workspace_id=ws.id,
+                    person_id=pid,
+                    provider=provider,
+                    external_id=ext_id,
+                    email=ext_email,
+                    display_name=display_name,
+                    status="external",
                 )
             )
     db.commit()
@@ -358,7 +492,7 @@ def seed_demo(
     if sync_stores:
         try:
             GraphBuilderService.build_workspace_graph(
-                db, workspace_id=ws.id, neo4j_driver=neo4j_driver
+                db, workspace_id=ws.id, driver=neo4j_driver
             )
             graph_synced = True
         except Exception as exc:
@@ -375,9 +509,136 @@ def seed_demo(
         except Exception as exc:
             logger.warning("seed_demo_embedder_skipped", error=str(exc))
 
-    decisions_count = len(
-        list(db.scalars(select(Decision).where(Decision.workspace_id == ws.id)).all())
+    # Record an idempotent PipelineRun + baseline governance AuditLog trail for Agents/Audit UI
+    raw_ids = list(db.scalars(select(RawItem.id).where(RawItem.workspace_id == ws.id)).all())
+    clean_ids = list(db.scalars(select(CleanItem.id).where(CleanItem.workspace_id == ws.id)).all())
+    cls_ids = list(
+        db.scalars(
+            select(ClassificationResult.id).where(ClassificationResult.workspace_id == ws.id)
+        ).all()
     )
+    rel_clean_ids = list(
+        db.scalars(
+            select(ClassificationResult.clean_item_id).where(
+                ClassificationResult.workspace_id == ws.id,
+                ClassificationResult.is_decision_relevant.is_(True),
+            )
+        ).all()
+    )
+    cand_ids = list(
+        db.scalars(select(DecisionCandidate.id).where(DecisionCandidate.workspace_id == ws.id)).all()
+    )
+    decision_ids = list(db.scalars(select(Decision.id).where(Decision.workspace_id == ws.id)).all())
+    link_ids = list(db.scalars(select(DecisionLink.id).where(DecisionLink.workspace_id == ws.id)).all())
+    rq_count = len(
+        list(db.scalars(select(ReviewQueueItem.id).where(ReviewQueueItem.workspace_id == ws.id)).all())
+    )
+
+    seed_run_key = "demo-seed-pipeline-run-v1"
+    existing_run = db.scalar(
+        select(PipelineRun).where(
+            PipelineRun.workspace_id == ws.id,
+            PipelineRun.idempotency_key == seed_run_key,
+        )
+    )
+    if existing_run is None:
+        finished_at = datetime.now(UTC)
+        db.add(
+            PipelineRun(
+                workspace_id=ws.id,
+                actor_user_id=admin.id,
+                trigger_mode="seed",
+                idempotency_key=seed_run_key,
+                force=False,
+                raw_item_ids=raw_ids,
+                clean_item_ids=clean_ids,
+                relevant_clean_item_ids=rel_clean_ids,
+                classification_ids=cls_ids,
+                decision_candidate_ids=cand_ids,
+                decision_ids=decision_ids,
+                link_ids=link_ids,
+                chunk_ids=[],
+                completed_stages=[
+                    "clean",
+                    "classify",
+                    "extract",
+                    "link",
+                    *(["graph"] if graph_synced else []),
+                    *(["embed"] if chroma_synced else []),
+                ],
+                stage_statuses={
+                    "cleaner": {"status": "completed", "duration_ms": 42.5, "count": len(clean_ids)},
+                    "classifier": {"status": "completed", "duration_ms": 38.0, "count": len(cls_ids)},
+                    "extractor": {"status": "completed", "duration_ms": 95.0, "count": len(cand_ids)},
+                    "linker": {"status": "completed", "duration_ms": 64.0, "count": len(decision_ids)},
+                    "graph_builder": {
+                        "status": "completed" if graph_synced else "skipped",
+                        "duration_ms": 110.0 if graph_synced else 0.0,
+                        "count": len(decision_ids) if graph_synced else 0,
+                    },
+                    "embedder": {
+                        "status": "completed" if chroma_synced else "skipped",
+                        "duration_ms": 145.0 if chroma_synced else 0.0,
+                        "count": len(clean_ids) if chroma_synced else 0,
+                    },
+                },
+                graph_build_status="completed" if graph_synced else "skipped",
+                embedding_status="completed" if chroma_synced else "skipped",
+                current_stage="completed",
+                pipeline_status="completed",
+                retry_count=0,
+                errors=[],
+                execution_metadata={"demo_seed": True},
+                started_at=now,
+                completed_at=finished_at,
+            )
+        )
+
+    existing_actions = set(
+        db.scalars(select(AuditLog.action).where(AuditLog.workspace_id == ws.id)).all()
+    )
+    baseline_audits = [
+        (
+            "source.connect",
+            "connection",
+            conn_by_type["slack"].id,
+            {"source": "slack", "auth_mode": "bot_token", "demo_seed": True},
+        ),
+        (
+            "source.scope_update",
+            "connection",
+            conn_by_type["drive"].id,
+            {"source": "drive", "folders": ["engineering-rfcs"], "demo_seed": True},
+        ),
+        (
+            "member.invite",
+            "invitation",
+            None,
+            {"email": "jordan.lee@acmecorp.com", "role": "EMPLOYEE", "demo_seed": True},
+        ),
+        (
+            "pipeline.completed",
+            "pipeline_run",
+            None,
+            {"decisions": len(decision_ids), "review_queue": rq_count, "demo_seed": True},
+        ),
+    ]
+    for action_name, res_type, res_id, details in baseline_audits:
+        if action_name not in existing_actions:
+            db.add(
+                AuditLog(
+                    workspace_id=ws.id,
+                    actor_user_id=admin.id,
+                    action=action_name,
+                    resource_type=res_type,
+                    resource_id=res_id,
+                    details=details,
+                    ip_address="127.0.0.1",
+                )
+            )
+    db.commit()
+
+    decisions_count = len(decision_ids)
     return {
         "workspace_id": ws.id,
         "workspace_name": ws.name,
@@ -385,6 +646,7 @@ def seed_demo(
         "ingested_new": ingest_res.ingested_count,
         "duplicate_existing": ingest_res.duplicate_count,
         "decisions_total": decisions_count,
+        "review_queue_total": rq_count,
         "graph_synced": graph_synced,
         "chroma_synced": chroma_synced,
     }

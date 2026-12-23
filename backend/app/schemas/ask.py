@@ -9,6 +9,8 @@ class AskRequest(BaseModel):
     decision_ids: list[str] | None = None
     allowed_access_scope: list[str] | None = None
     top_k: int | None = Field(default=None, ge=1, le=50)
+    provider: str | None = Field(default=None, max_length=32)
+    model: str | None = Field(default=None, max_length=128)
 
     @model_validator(mode="after")
     def _validate_and_clean_query(self) -> "AskRequest":

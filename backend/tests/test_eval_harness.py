@@ -1,6 +1,28 @@
 from pathlib import Path
 
+from agents.retrieval.schemas import RawAnswerPayload
+
 from scripts.run_eval import run_evaluation
+
+
+def test_raw_answer_payload_coerces_null_lists_from_small_models() -> None:
+    parsed = RawAnswerPayload.model_validate(
+        {
+            "answer": "Selected Stripe Billing.",
+            "confidence": None,
+            "key_findings": None,
+            "supporting_decision_ids": "dec-1",
+            "cited_evidence": None,
+            "limitations": None,
+            "insufficient_evidence": None,
+        }
+    )
+    assert parsed.key_findings == []
+    assert parsed.supporting_decision_ids == ["dec-1"]
+    assert parsed.cited_evidence == []
+    assert parsed.limitations == []
+    assert parsed.confidence == 0.5
+    assert parsed.insufficient_evidence is False
 
 
 def test_golden_evaluation_harness_and_zero_acl_leakage(tmp_path: Path) -> None:

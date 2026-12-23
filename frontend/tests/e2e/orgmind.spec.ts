@@ -864,3 +864,220 @@ test('Phase 12 v2 Employee restricted Ask, 403 Admin route guard & Mobile smoke 
   await page.goto('/ask');
   await expect(mobileNav).toBeVisible();
 });
+
+test('Phase 14b AI Models Admin configuration and Employee Ask model selector', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'orgmind-auth',
+      JSON.stringify({
+        state: {
+          token: 'jwt-adm-14',
+          isAuthenticated: true,
+          role: 'ADMIN',
+          membershipStatus: 'active',
+          user: {
+            id: 'u-adm-14',
+            name: 'Elena Rostova',
+            email: 'elena@acmecorp.com',
+            role: 'Admin',
+            org_role: 'ADMIN',
+            membership_status: 'active',
+            workspace_id: 'ws-acme',
+            workspace_name: 'Acme Engineering',
+          },
+        },
+        version: 0,
+      }),
+    );
+  });
+
+  await page.route('**/auth/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'u-adm-14',
+        name: 'Elena Rostova',
+        email: 'elena@acmecorp.com',
+        role: 'Admin',
+        org_role: 'ADMIN',
+        membership_status: 'active',
+        workspace_id: 'ws-acme',
+        workspace_name: 'Acme Engineering',
+      }),
+    });
+  });
+
+  await page.route('**/workspaces/me', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'ws-acme',
+        name: 'Acme Engineering',
+        domain: 'acmecorp.com',
+        data_residency: 'eu-central',
+        retention_days: 365,
+        exclude_direct_messages: true,
+        auto_redact_pii: true,
+        mirror_source_permissions: true,
+        created_at: '2026-12-10T00:00:00Z',
+      }),
+    });
+  });
+  await page.route('**/workspaces/members', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/roles', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/pipeline/runs**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+
+  await page.route('**/ai/providers**', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          provider_id: 'ollama',
+          ok: true,
+          latency_ms: 19,
+          tested_model: 'qwen2.5:1.5b',
+          capability: 'answer_synthesis',
+          message: 'Ollama responded OK.',
+        }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        providers: [
+          {
+            provider_id: 'ollama',
+            display_name: 'Ollama (Local / Self-hosted)',
+            capabilities: { chat: true, structured_json: true, streaming: true, embeddings: true },
+            supported_models: [
+              {
+                provider_id: 'ollama',
+                model_id: 'qwen2.5:1.5b',
+                display_name: 'Qwen 2.5 1.5B',
+                capability_kind: 'chat',
+                capabilities: ['chat', 'structured_json', 'streaming'],
+                dimensions: null,
+                is_billable: false,
+                available: true,
+              },
+              {
+                provider_id: 'ollama',
+                model_id: 'nomic-embed-text:latest',
+                display_name: 'Nomic Embed Text (768d)',
+                capability_kind: 'embeddings',
+                capabilities: ['embeddings'],
+                dimensions: 768,
+                is_billable: false,
+                available: true,
+              },
+            ],
+            supports_json: true,
+            supports_streaming: true,
+            requires_secret: false,
+            is_billable: false,
+            availability_status: 'available',
+            has_secret: false,
+            detail: 'Local Ollama online',
+          },
+        ],
+      }),
+    });
+  });
+
+  await page.route('**/ai/models**', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        models: [
+          {
+            provider_id: 'ollama',
+            model_id: 'qwen2.5:1.5b',
+            display_name: 'Qwen 2.5 1.5B',
+            capability_kind: 'chat',
+            capabilities: ['chat', 'structured_json', 'streaming'],
+            dimensions: null,
+            is_billable: false,
+            available: true,
+          },
+          {
+            provider_id: 'ollama',
+            model_id: 'nomic-embed-text:latest',
+            display_name: 'Nomic Embed Text (768d)',
+            capability_kind: 'embeddings',
+            capabilities: ['embeddings'],
+            dimensions: 768,
+            is_billable: false,
+            available: true,
+          },
+        ],
+      }),
+    }),
+  );
+
+  await page.route('**/ai/settings', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        workspace_id: 'ws-acme',
+        default_chat_provider: 'ollama',
+        default_chat_model: 'qwen2.5:1.5b',
+        default_embedding_provider: 'ollama',
+        default_embedding_model: 'nomic-embed-text:latest',
+        capability_configs: {
+          extraction: { provider_id: 'ollama', model_id: 'qwen2.5:1.5b' },
+          query_routing: { provider_id: 'ollama', model_id: 'qwen2.5:1.5b' },
+          answer_synthesis: { provider_id: 'ollama', model_id: 'qwen2.5:1.5b' },
+          citation_verification: { provider_id: 'ollama', model_id: 'qwen2.5:1.5b' },
+          embeddings: { provider_id: 'ollama', model_id: 'nomic-embed-text:latest' },
+        },
+        ollama_base_url: 'http://host.docker.internal:11434',
+        hosted_providers_enabled: false,
+        hosted_disclosure_acknowledged: false,
+        employee_selection_enabled: true,
+        employee_allow_list: [{ provider_id: 'ollama', model_id: 'qwen2.5:1.5b' }],
+        active_embedding_collection: 'org_chunks_v1_ollama_nomic_embed_text_768d',
+        provider_secrets: [],
+      }),
+    }),
+  );
+
+  await page.route('**/ai/usage', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ workspace_id: 'ws-acme', total_calls: 0, total_errors: 0, breakdown: [] }),
+    }),
+  );
+
+  await page.route('**/ai/preferences', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        workspace_id: 'ws-acme',
+        employee_selection_enabled: true,
+        employee_allow_list: [{ provider_id: 'ollama', model_id: 'qwen2.5:1.5b' }],
+        effective_models: {
+          answer_synthesis: { provider_id: 'ollama', model_id: 'qwen2.5:1.5b', is_billable: false },
+        },
+      }),
+    }),
+  );
+
+  await page.goto('/settings/ai');
+  await expect(page.getByTestId('admin-ai-models-panel')).toBeVisible();
+  await expect(page.getByText(/Local-first Ollama mode active/i)).toBeVisible();
+  await page.getByRole('button', { name: /Test connection/i }).first().click();
+  await expect(page.getByText('Ollama responded OK.')).toBeVisible();
+
+  await page.goto('/ask');
+  await expect(page.getByLabel('Ask AI model selector')).toBeVisible();
+  await expect(page.getByText(/ollama · qwen2.5:1.5b/).first()).toBeVisible();
+});

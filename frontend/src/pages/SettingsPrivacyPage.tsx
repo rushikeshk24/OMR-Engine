@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, Minus, Shield, UserPlus } from 'lucide-react';
 import { orgMindApi } from '@/api/client';
+import { AIModelsSettingsPanel } from '@/components/ai/AIModelsSettingsPanel';
 import { ApiErrorState } from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,7 +31,8 @@ const RBAC_MATRIX = [
   { capability: 'Manage members, audit log & API keys', admin: true, editor: false, viewer: false },
 ];
 
-export function SettingsPrivacyPage() {
+export function SettingsPrivacyPage({ initialTab }: { initialTab?: string } = {}) {
+  const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const updateUserWorkspace = useAuthStore((s) => s.updateUserWorkspace);
@@ -38,6 +41,16 @@ export function SettingsPrivacyPage() {
   const { governance, updateGovernance } = useUiStore();
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [errorNotice, setErrorNotice] = useState<string | null>(null);
+  const tabFromUrl = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(tabFromUrl || initialTab || 'workspace');
+
+  useEffect(() => {
+    if (tabFromUrl) {
+      setActiveTab(tabFromUrl);
+    } else if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [tabFromUrl, initialTab]);
 
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -181,13 +194,16 @@ export function SettingsPrivacyPage() {
         />
       )}
 
-      {/* 5 Tabs per design.md §5: Workspace | Members | Privacy | Audit | API */}
-      <Tabs defaultValue="workspace" className="w-full">
-        <TabsList className="w-full justify-start">
+      {/* Tabs: Workspace | Members | Privacy | Audit | AI Models | API keys */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <TabsList className="w-full justify-start flex-wrap">
           <TabsTrigger value="workspace">Workspace</TabsTrigger>
           <TabsTrigger value="members">Members &amp; roles</TabsTrigger>
           <TabsTrigger value="privacy">Privacy</TabsTrigger>
           <TabsTrigger value="audit">Audit log</TabsTrigger>
+          <TabsTrigger value="ai-models" data-testid="tab-ai-models">
+            AI Models
+          </TabsTrigger>
           <TabsTrigger value="api">API keys</TabsTrigger>
         </TabsList>
 
@@ -555,6 +571,10 @@ export function SettingsPrivacyPage() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="ai-models" className="space-y-4">
+          <AIModelsSettingsPanel />
+        </TabsContent>
+
         <TabsContent value="api">
           <Card className="p-6 space-y-3">
             <div className="flex items-center gap-2">
@@ -562,9 +582,10 @@ export function SettingsPrivacyPage() {
               <h2 className="text-lg font-semibold text-foreground">Backend provider credentials</h2>
             </div>
             <p className="text-sm text-muted-foreground">
-              LLM, embedding, and connector secrets (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, OAuth
-              client secrets, and `TOKEN_ENCRYPTION_KEY`) are configured server-side in `.env` and
-              never exposed to browser clients.
+              Workspace LLM API keys configured under the AI Models tab are encrypted server-side
+              using Fernet (`TOKEN_ENCRYPTION_KEY`) and never returned to browser clients. Environment
+              secrets (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, OAuth client
+              secrets) remain server-only in `.env`.
             </p>
           </Card>
         </TabsContent>

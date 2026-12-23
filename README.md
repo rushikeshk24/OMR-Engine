@@ -12,7 +12,8 @@ Every decision is extracted with verbatim citations anchored to original raw off
 - **No Super-Reader Bypass:** `ADMIN` governs sources and members, but **cannot read private Slack channels, personal DMs/emails, or restricted Drive files** they are not permitted to access.
 - **Retrieval-Time ACL Enforcement:** `backend/app/security/acl.py` compiles caller identity (`person_ids` + `group_ids` + `workspace_id`) into ChromaDB `$and`/`$or` filters, Neo4j Cypher predicates, and PostgreSQL/SQLite SQL predicates *before* context reaches any LLM.
 - **Zero-Trust Citation Verification:** Every answer synthesized via `POST /ask` or SSE `POST /ask/stream` is checked claim-by-claim against cleaned/raw source spans (`CitationVerifierAgent`) before display.
-- **Local-First AI or Hosted Models:** Supports local **Ollama** (`qwen2.5:1.5b` chat + `nomic-embed-text:latest` 768d embeddings) alongside configurable Anthropic Claude / OpenAI / Voyage adapters without silent fallback.
+- **Local-First AI or Hosted Models:** Defaults to local **Ollama** (`qwen2.5:1.5b` chat + `nomic-embed-text:latest` 768d embeddings) with zero paid keys required, alongside opt-in **Anthropic Claude**, **OpenAI GPT**, **Google Gemini**, and **Voyage** adapters configured per capability with zero silent fallback.
+- **Note on Spec Evolution:** [`docs/orgmind_spec_updated.md`](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/orgmind_spec_updated.md) Section 18 supersedes the earlier Section 8 "Claude-only" assumption with this provider-neutral, Ollama-first architecture.
 
 ---
 
@@ -28,7 +29,7 @@ flowchart TB
         Auth["Auth & RBAC\nJWT + token_version · Rate Limiter"]
         ACL["Central ACL Engine\nbackend/app/security/acl.py"]
         Sources["Org Connectors & Scopes\nSlack · Google DWD · Meet · Transcripts"]
-        Ask["Ask & Impact APIs\nJSON + Non-blocking SSE"]
+        Ask["Ask, AI Registry & Impact APIs\nJSON + Non-blocking SSE + /ai/*"]
     end
 
     subgraph Pipeline["LangGraph Multi-Agent Pipeline (agents/)"]
@@ -44,15 +45,15 @@ flowchart TB
     end
 
     subgraph Stores["Hybrid Storage Layer"]
-        PG[("PostgreSQL 16\nAlembic Migrations 0001-0011\nWorkspaces · ACL · Decisions · Audit")]
+        PG[("PostgreSQL 16\nAlembic Migrations 0001-0012\nWorkspaces · ACL · Decisions · AI Settings · Audit")]
         Neo[("Neo4j 5\nDecision Graph & Impact Paths")]
-        Chroma[("ChromaDB 1.5.9\norg_chunks Vector Store")]
+        Chroma[("ChromaDB 1.5.9\nVersioned org_chunks_v1_* Collections")]
         Redis[("Redis 7\nCelery Broker · Rate Limits")]
     end
 
     subgraph LLMs["Configurable AI Providers"]
-        Ollama["Local Ollama\nqwen2.5:1.5b · nomic-embed-text"]
-        Cloud["Hosted APIs (Optional)\nAnthropic Claude · OpenAI · Voyage"]
+        Ollama["Local Ollama (Default)\nqwen2.5:1.5b · nomic-embed-text:latest (768d)"]
+        Cloud["Hosted APIs (Opt-In, Encrypted Keys)\nAnthropic Claude · OpenAI GPT · Google Gemini · Voyage"]
     end
 
     UI <-->|REST + SSE / Vite Proxy or Nginx| API
@@ -80,8 +81,9 @@ OMR engine/
 │                            # Linker, Graph Builder, Embedder, Orchestrator, Query Router,
 │                            # Retrieval/Synthesis, Citation Verifier, Impact Analysis, ACL)
 ├── backend/
-│   ├── alembic/             # Database migrations (0001 through 0011)
+│   ├── alembic/             # Database migrations (0001 through 0012)
 │   ├── app/
+│   │   ├── ai/              # Unified ChatProvider / EmbeddingProvider registry & bridges
 │   │   ├── core/            # Config, Fernet/JWT/bcrypt security, rate limiter, structlog
 │   │   ├── db/              # PostgreSQL, Redis, Neo4j, ChromaDB clients
 │   │   ├── models/          # SQLAlchemy ORM models
@@ -91,7 +93,8 @@ OMR engine/
 │   │   ├── services/        # Business logic & orchestration adapters
 │   │   └── tasks/           # Celery background tasks
 │   ├── scripts/
-│   │   ├── run_eval.py      # 50-thread golden eval harness -> docs/eval-report.md
+│   │   ├── run_eval.py      # 50-thread golden eval harness (deterministic & Ollama) -> docs/eval-report.md
+│   │   ├── verify_connectors.py # Non-destructive Slack/Google credential & webhook verifier
 │   │   └── seed_demo.py     # Idempotent 1-org, 1-admin, 3-employee ACL demo seed
 │   └── tests/               # Backend pytest suite (unit + integration + ACL matrix + offboarding)
 ├── connectors/              # Read-only Slack, Gmail, Drive, Google Workspace DWD, Transcripts
@@ -125,9 +128,10 @@ Key environment variables (see [.env.example](file:///C:/Users/EXPERT/Desktop/OM
 | `CHROMA_HOST` / `CHROMA_PORT` / `CHROMA_COLLECTION` | ChromaDB vector store | `localhost` / `8001` / `org_chunks` |
 | `JWT_SECRET_KEY` | HS256 signing key (`>=32` random bytes in prod) | *(generate strong secret)* |
 | `TOKEN_ENCRYPTION_KEY` | Fernet symmetric key for OAuth/SA secrets | *(generate Fernet key)* |
-| `EXTRACTOR_PROVIDER` / `QUERY_ROUTER_PROVIDER` / `ANSWER_PROVIDER` / `CITATION_VERIFIER_PROVIDER` | AI reasoning provider (`ollama` or `anthropic`) | `anthropic` (or `ollama` for local dev) |
-| `EMBEDDING_PROVIDER` / `EMBEDDING_DIMENSIONS` | Embedding provider (`ollama` 768d / `openai` 1536d / `voyage`) | `openai` / `1536` (or `ollama` / `768`) |
+| `EXTRACTOR_PROVIDER` / `QUERY_ROUTER_PROVIDER` / `ANSWER_PROVIDER` / `CITATION_VERIFIER_PROVIDER` | AI reasoning provider (`ollama`, `anthropic`, `openai`, `gemini`) | `ollama` (`qwen2.5:1.5b`) |
+| `EMBEDDING_PROVIDER` / `EMBEDDING_DIMENSIONS` | Embedding provider (`ollama` 768d / `openai` 1536d / `gemini` 768d / `voyage`) | `ollama` / `768` (`nomic-embed-text:latest`) |
 | `OLLAMA_BASE_URL` / `OLLAMA_MODEL` / `OLLAMA_EMBEDDING_MODEL` | Local Ollama endpoint & models | `http://host.docker.internal:11434`, `qwen2.5:1.5b`, `nomic-embed-text:latest` |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | Optional server-side hosted AI keys (fallback if not saved in Admin UI) | *(empty in local Ollama mode)* |
 | `SLACK_BOT_TOKEN` / `SLACK_SIGNING_SECRET` | Optional live Slack Events + Bot sync | *(empty in fake/demo mode)* |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` / `GOOGLE_CLIENT_ID` | Optional Google DWD or OAuth credentials | *(empty in fake/demo mode)* |
 
@@ -179,6 +183,35 @@ docker compose -f infra/docker-compose.prod.yml --env-file .env up -d --build
 
 ---
 
+## AI Models Configuration (Local Ollama vs Hosted Providers)
+
+### Local Ollama Development Setup (No Paid API Keys)
+1. Install Ollama on your host and pull the two default models:
+   ```powershell
+   ollama pull qwen2.5:1.5b
+   ollama pull nomic-embed-text:latest
+   ```
+2. Ensure Ollama listens locally (`127.0.0.1:11434` for native Python runs, or accessible via `http://host.docker.internal:11434` for Dockerized API/Celery workers).
+3. Keep `EXTRACTOR_PROVIDER=ollama`, `QUERY_ROUTER_PROVIDER=ollama`, `ANSWER_PROVIDER=ollama`, `CITATION_VERIFIER_PROVIDER=ollama`, and `EMBEDDING_PROVIDER=ollama` in `.env`.
+4. Vector indices isolate into versioned ChromaDB collections automatically (for example `org_chunks_v1_ollama_nomic_embed_text_768d`) so 768d local embeddings never mix with 1536d collections.
+
+### Production Hosted Provider Setup (Admin Opt-In)
+1. Ensure `TOKEN_ENCRYPTION_KEY` is set to a valid Fernet key in `.env`.
+2. Sign in as a workspace `ADMIN` and open **Settings → AI Models** (`/settings/ai`).
+3. Toggle **Hosted AI provider opt-in policy**, acknowledge the external data-transfer & billing disclosure, enter provider keys (`anthropic`, `openai`, or `gemini`) — encrypted server-side and masked (`****1234`) in all responses — and click **Test connection**.
+4. Configure chat capabilities independently (`extraction`, `query_routing`, `answer_synthesis`, `citation_verification`) and choose an optional `employee_allow_list`.
+5. When changing embedding models/dimensions, click **Migrate & re-index clean items** (`POST /ai/embeddings/reindex`) to build and verify the new versioned Chroma collection before atomic pointer switch.
+
+### Connector Verification CLI
+Run non-destructive connector checks (HMAC webhook check, SSRF guard, and live read-only credential status):
+```powershell
+cd backend
+.\.venv\Scripts\python.exe scripts\verify_connectors.py
+```
+See [docs/connector-setup-runbook.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/connector-setup-runbook.md) for live Slack & Google Workspace DWD / OAuth configuration.
+
+---
+
 ## Testing & Evaluation Commands
 
 ### Backend Lint & Full Test Suite
@@ -192,6 +225,8 @@ cd backend
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe scripts\run_eval.py
+# Or compare deterministic offline vs live local Ollama models:
+.\.venv\Scripts\python.exe scripts\run_eval.py --provider both --ollama-url http://127.0.0.1:11434
 ```
 
 ### Frontend TypeScript, Build, Unit Tests & Playwright E2E
@@ -212,4 +247,6 @@ npx playwright test
 - **Build Progress Tracker:** [docs/orgmind_progress_updated.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/orgmind_progress_updated.md)
 - **Security Audit & Hardening:** [docs/security-review.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/security-review.md)
 - **Golden Evaluation Report:** [docs/eval-report.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/eval-report.md)
+- **Live Connector Setup Runbook:** [docs/connector-setup-runbook.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/connector-setup-runbook.md)
 - **Live Demo Walkthrough:** [docs/demo-script.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/demo-script.md)
+- **Codebase & Gap Audit:** [docs/code-map.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/code-map.md), [docs/gap-audit.md](file:///C:/Users/EXPERT/Desktop/OMR%20engine/docs/gap-audit.md)

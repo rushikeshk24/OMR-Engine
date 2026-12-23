@@ -162,6 +162,14 @@ export function App() {
               </ShellRoute>
             }
           />
+          <Route
+            path="/settings/ai"
+            element={
+              <ShellRoute requiredRole="ADMIN" requiredCapability="configure_privacy">
+                <SettingsPrivacyPage initialTab="ai-models" />
+              </ShellRoute>
+            }
+          />
 
           {/* Admin-only Management Routes (403 for Employees) */}
           <Route

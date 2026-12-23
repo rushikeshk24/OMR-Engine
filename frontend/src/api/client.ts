@@ -4,6 +4,9 @@ import type {
   AcceptInvitePayload,
   AcceptInviteResponse,
   AgentsStatusResponse,
+  AIReindexPayload,
+  AIReindexResponse,
+  AIUsageSummary,
   AskStreamEvent,
   AuditLogRecord,
   BackendGraphNode,
@@ -33,6 +36,10 @@ import type {
   MemberSummary,
   PersonIdentityRecord,
   PipelineRunRecord,
+  ProviderMetadata,
+  ProviderModelSpec,
+  ProviderTestPayload,
+  ProviderTestResponse,
   RawItemRecord,
   ReviewQueueItem,
   RoleRecord,
@@ -43,6 +50,10 @@ import type {
   SourceDisconnectResponse,
   SourceScopeUpdatePayload,
   SourceType,
+  UserAIPreferences,
+  UserAIPreferencesUpdate,
+  WorkspaceAISettings,
+  WorkspaceAISettingsUpdate,
   SpanResolutionResult,
   TranscriptUploadResponse,
   User,
@@ -452,6 +463,7 @@ export const orgMindApi = {
     question: string,
     onEvent: (event: AskStreamEvent) => void,
     signal?: AbortSignal,
+    options?: { provider?: string; model?: string },
   ): Promise<void> => {
     const token = useAuthStore.getState().token;
     const headers = new Headers({
@@ -462,10 +474,16 @@ export const orgMindApi = {
       headers.set('Authorization', `Bearer ${token}`);
     }
 
+    const requestBody: Record<string, string> = { question };
+    if (options?.provider && options?.model) {
+      requestBody.provider = options.provider;
+      requestBody.model = options.model;
+    }
+
     const response = await fetch(`${API_BASE}/ask/stream`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(requestBody),
       signal,
     });
 
@@ -542,4 +560,45 @@ export const orgMindApi = {
       dispatchBlock(buffer);
     }
   },
+
+  // Spec §18: AI Provider & Model Configuration endpoints
+  listAIProviders: async (probeOllama = true): Promise<ProviderMetadata[]> => {
+    const data = await requestJson<{ providers: ProviderMetadata[] }>('/ai/providers', {
+      params: { probe_ollama: probeOllama },
+    });
+    return data.providers ?? [];
+  },
+
+  listAIModels: async (params?: {
+    capability?: string;
+    available_only?: boolean;
+    probe_ollama?: boolean;
+  }): Promise<ProviderModelSpec[]> => {
+    const data = await requestJson<{ models: ProviderModelSpec[] }>('/ai/models', { params });
+    return data.models ?? [];
+  },
+
+  getAISettings: () => requestJson<WorkspaceAISettings>('/ai/settings'),
+
+  updateAISettings: (payload: WorkspaceAISettingsUpdate) =>
+    requestJson<WorkspaceAISettings>('/ai/settings', { method: 'PUT', data: payload }),
+
+  testAIProvider: (providerId: string, payload?: ProviderTestPayload) =>
+    requestJson<ProviderTestResponse>(
+      `/ai/providers/${encodeURIComponent(providerId)}/test`,
+      { method: 'POST', data: payload ?? {} },
+    ),
+
+  reindexEmbeddings: (payload?: AIReindexPayload) =>
+    requestJson<AIReindexResponse>('/ai/embeddings/reindex', {
+      method: 'POST',
+      data: payload ?? {},
+    }),
+
+  getAIUsage: () => requestJson<AIUsageSummary>('/ai/usage'),
+
+  getAIPreferences: () => requestJson<UserAIPreferences>('/ai/preferences'),
+
+  updateAIPreferences: (payload: UserAIPreferencesUpdate) =>
+    requestJson<UserAIPreferences>('/ai/preferences', { method: 'PUT', data: payload }),
 };

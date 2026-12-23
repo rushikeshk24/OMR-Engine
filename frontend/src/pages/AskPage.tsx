@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { orgMindApi } from '@/api/client';
+import { ActiveModelBadge } from '@/components/ai/ConnectionHealth';
 import { CitationChip } from '@/components/shared/CitationChip';
 import { ConfidenceBadge } from '@/components/shared/ConfidenceBadge';
 import { ReasoningChain } from '@/components/shared/ReasoningChain';
@@ -23,6 +25,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/store/authStore';
@@ -61,6 +70,38 @@ export function AskPage() {
   const [error, setError] = useState<string | null>(null);
   const [highlightedCitation, setHighlightedCitation] = useState<number | null>(null);
   const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
+  const [selectedModelKey, setSelectedModelKey] = useState<string>('org-default');
+  const [activeAnswerModel, setActiveAnswerModel] = useState<{
+    provider_id: string;
+    model_id: string;
+  } | null>(null);
+
+  const preferencesQuery = useQuery({
+    queryKey: ['ai-preferences'],
+    queryFn: orgMindApi.getAIPreferences,
+    retry: false,
+  });
+
+  const allowList = preferencesQuery.data?.employee_selection_enabled
+    ? (preferencesQuery.data.employee_allow_list ?? [])
+    : [];
+
+  useEffect(() => {
+    const p = preferencesQuery.data;
+    if (!p) return;
+    const allowed = p.employee_selection_enabled ? (p.employee_allow_list ?? []) : [];
+    if (p.employee_selection_enabled && p.preferred_chat_provider && p.preferred_chat_model) {
+      const k = `${p.preferred_chat_provider}::${p.preferred_chat_model}`;
+      if (allowed.some((m) => `${m.provider_id}::${m.model_id}` === k)) {
+        setSelectedModelKey(k);
+        return;
+      }
+    }
+    setSelectedModelKey('org-default');
+  }, [preferencesQuery.data]);
+
+  const effectiveAnswerDefault = preferencesQuery.data?.effective_models?.answer_synthesis;
+  const displayActiveModel = activeAnswerModel ?? effectiveAnswerDefault ?? null;
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -82,9 +123,19 @@ export function AskPage() {
     setAccessRequestedNotice(false);
     setStreamedIncrementally(false);
     setConfidence(null);
+    setActiveAnswerModel(null);
     setError(null);
     setHighlightedCitation(null);
     setStreaming(true);
+
+    let modelOpts: { provider?: string; model?: string } | undefined;
+    if (selectedModelKey !== 'org-default') {
+      const [provider, ...rest] = selectedModelKey.split('::');
+      const model = rest.join('::');
+      if (provider && model) {
+        modelOpts = { provider, model };
+      }
+    }
 
     try {
       await orgMindApi.streamAsk(
@@ -125,6 +176,12 @@ export function AskPage() {
             if (evt.data.query_id) {
               setQueryId(evt.data.query_id);
             }
+            if (evt.data.provider_name && evt.data.model_name) {
+              setActiveAnswerModel({
+                provider_id: evt.data.provider_name,
+                model_id: evt.data.model_name,
+              });
+            }
           } else if (evt.type === 'confidence') {
             setConfidence(evt.data);
           } else if (evt.type === 'done') {
@@ -137,6 +194,7 @@ export function AskPage() {
           }
         },
         controller.signal,
+        modelOpts,
       );
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -308,7 +366,14 @@ export function AskPage() {
             Plain-English answers synthesized from GraphRAG with verified source citations.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {displayActiveModel && (
+            <ActiveModelBadge
+              providerId={displayActiveModel.provider_id}
+              modelId={displayActiveModel.model_id}
+              labelPrefix="Model"
+            />
+          )}
           {citations.length > 0 && (
             <Button
               type="button"
@@ -426,6 +491,12 @@ export function AskPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {displayActiveModel && (
+                    <ActiveModelBadge
+                      providerId={displayActiveModel.provider_id}
+                      modelId={displayActiveModel.model_id}
+                    />
+                  )}
                   {verification && (
                     <Badge variant={verificationBadgeVariant} className="gap-1">
                       {verification.verification_status === 'verified' ? (
@@ -575,15 +646,41 @@ export function AskPage() {
                 e.preventDefault();
                 void runAsk(questionInput);
               }}
-              className="flex items-center gap-2 rounded-card border border-border bg-card p-2 pl-3 shadow-card focus-within:border-deep-teal dark:border-slate-700"
+              className="flex flex-wrap items-center gap-2 rounded-card border border-border bg-card p-2 pl-3 shadow-card focus-within:border-deep-teal dark:border-slate-700"
             >
               <Input
                 value={questionInput}
                 onChange={(e) => setQuestionInput(e.target.value)}
                 placeholder="Ask a question about your organization's decisions..."
                 aria-label="Ask OrgMind a question"
-                className="border-0 bg-transparent shadow-none focus-visible:ring-0"
+                className="min-w-[200px] flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0"
               />
+              {allowList.length > 0 && (
+                <Select value={selectedModelKey} onValueChange={setSelectedModelKey}>
+                  <SelectTrigger
+                    aria-label="Ask AI model selector"
+                    className="h-8 w-auto min-w-[165px] max-w-[230px] font-mono text-xs"
+                  >
+                    <SelectValue placeholder="Org default model" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="org-default">
+                      Org default
+                      {effectiveAnswerDefault
+                        ? ` (${effectiveAnswerDefault.model_id})`
+                        : ''}
+                    </SelectItem>
+                    {allowList.map((m) => {
+                      const k = `${m.provider_id}::${m.model_id}`;
+                      return (
+                        <SelectItem key={k} value={k}>
+                          {m.provider_id} · {m.model_id}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              )}
               {streaming ? (
                 <Button
                   type="button"

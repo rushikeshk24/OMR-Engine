@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.ai.errors import AIProviderError, ai_error_to_http_status
 from app.db.postgres import get_db
 from app.models.workspace import User
 from app.schemas.embedding import (
@@ -45,6 +46,8 @@ def run_embedding(
         )
     except EmbeddingNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except AIProviderError as exc:
+        raise HTTPException(status_code=ai_error_to_http_status(exc), detail=str(exc)) from exc
     except EmbeddingCredentialsError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
@@ -87,10 +90,11 @@ def run_embedding_async(
 @router.get("/stats", response_model=EmbeddingStatsResponse)
 def get_embedding_stats(
     current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
 ) -> EmbeddingStatsResponse:
     """Return ChromaDB `org_chunks` counts isolated to the authenticated workspace."""
     try:
-        return EmbedderService.get_stats(workspace_id=current_user.workspace_id)
+        return EmbedderService.get_stats(workspace_id=current_user.workspace_id, db=db)
     except EmbedderPersistenceError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)

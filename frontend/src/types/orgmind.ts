@@ -757,3 +757,161 @@ export interface AuditLogRecord {
   ip_address?: string | null;
   created_at: string;
 }
+
+export type AICapabilityName =
+  | 'extraction'
+  | 'query_routing'
+  | 'answer_synthesis'
+  | 'citation_verification'
+  | 'embeddings';
+
+export type AIAvailabilityStatus = 'available' | 'unavailable' | 'not_configured' | 'disabled';
+
+export interface ProviderCapabilityFlags {
+  chat: boolean;
+  structured_json: boolean;
+  streaming: boolean;
+  embeddings: boolean;
+}
+
+export interface ProviderModelSpec {
+  provider_id: string;
+  model_id: string;
+  display_name: string;
+  capability_kind: 'chat' | 'embeddings';
+  capabilities: string[];
+  dimensions?: number | null;
+  is_billable: boolean;
+  available: boolean;
+}
+
+export interface ProviderMetadata {
+  provider_id: string;
+  display_name: string;
+  capabilities: ProviderCapabilityFlags;
+  supported_models: ProviderModelSpec[];
+  supports_json: boolean;
+  supports_streaming: boolean;
+  requires_secret: boolean;
+  is_billable: boolean;
+  availability_status: AIAvailabilityStatus;
+  has_secret: boolean;
+  detail?: string | null;
+}
+
+export interface CapabilityModelSelection {
+  provider_id: string;
+  model_id: string;
+}
+
+export interface ProviderSecretStatus {
+  provider_id: string;
+  has_secret: boolean;
+  key_hint?: string | null;
+  source: 'workspace' | 'env' | 'none' | string;
+}
+
+export interface WorkspaceAISettings {
+  workspace_id: string;
+  default_chat_provider: string;
+  default_chat_model: string;
+  default_embedding_provider: string;
+  default_embedding_model: string;
+  capability_configs: Record<string, CapabilityModelSelection>;
+  ollama_base_url: string;
+  hosted_providers_enabled: boolean;
+  hosted_disclosure_acknowledged: boolean;
+  hosted_disclosure_acknowledged_at?: string | null;
+  employee_selection_enabled: boolean;
+  employee_allow_list: CapabilityModelSelection[];
+  active_embedding_collection: string;
+  provider_secrets: ProviderSecretStatus[];
+}
+
+export interface WorkspaceAISettingsUpdate {
+  default_chat_provider?: string;
+  default_chat_model?: string;
+  default_embedding_provider?: string;
+  default_embedding_model?: string;
+  capability_configs?: Partial<Record<AICapabilityName, CapabilityModelSelection>>;
+  ollama_base_url?: string;
+  hosted_providers_enabled?: boolean;
+  hosted_disclosure_acknowledged?: boolean;
+  employee_selection_enabled?: boolean;
+  employee_allow_list?: CapabilityModelSelection[];
+  api_keys?: Record<string, string>;
+  clear_api_keys?: string[];
+}
+
+export interface ProviderTestPayload {
+  model_id?: string;
+  capability?: AICapabilityName;
+  ollama_base_url?: string;
+}
+
+export interface ProviderTestResponse {
+  provider_id: string;
+  ok: boolean;
+  latency_ms: number;
+  tested_model: string;
+  capability: string;
+  message: string;
+}
+
+export interface AIReindexPayload {
+  provider_id?: string;
+  model_id?: string;
+  batch_size?: number;
+}
+
+export interface AIReindexResponse {
+  workspace_id: string;
+  previous_collection?: string | null;
+  active_collection: string;
+  provider_id: string;
+  model_id: string;
+  dimensions: number;
+  items_processed: number;
+  chunks_upserted: number;
+  verified_chunks: number;
+  sanity_query_hits: number;
+}
+
+export interface AIUsageBreakdownItem {
+  provider_id: string;
+  model_id: string;
+  capability: string;
+  total_calls: number;
+  success_count: number;
+  error_count: number;
+  avg_latency_ms: number;
+  p95_latency_ms: number;
+  estimated_cost_usd?: number | null;
+}
+
+export interface AIUsageSummary {
+  workspace_id: string;
+  total_calls: number;
+  total_errors: number;
+  breakdown: AIUsageBreakdownItem[];
+}
+
+export interface EffectiveCapabilityModel {
+  provider_id: string;
+  model_id: string;
+  is_billable?: boolean;
+}
+
+export interface UserAIPreferences {
+  workspace_id: string;
+  employee_selection_enabled: boolean;
+  employee_allow_list: CapabilityModelSelection[];
+  preferred_chat_provider?: string | null;
+  preferred_chat_model?: string | null;
+  effective_models: Record<string, EffectiveCapabilityModel>;
+}
+
+export interface UserAIPreferencesUpdate {
+  preferred_chat_provider?: string | null;
+  preferred_chat_model?: string | null;
+}

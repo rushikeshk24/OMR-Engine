@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.ai.errors import AIProviderError, ai_error_to_http_status
 from app.db.postgres import get_db
 from app.models.workspace import User
 from app.schemas.ask import AskRequest, AskResponse
@@ -38,6 +39,13 @@ _STREAM_END = object()
 
 
 def _error_status_and_payload(exc: Exception) -> tuple[int, dict[str, Any]]:
+    if isinstance(exc, AIProviderError):
+        code = ai_error_to_http_status(exc)
+        return code, {
+            "status_code": code,
+            "error_type": type(exc).__name__,
+            "message": str(exc),
+        }
     if isinstance(
         exc,
         (
@@ -93,7 +101,11 @@ def _stream_ask_response(
 ) -> StreamingResponse:
     """Create a non-blocking SSE StreamingResponse with disconnect cancellation & cleanup."""
     AskService.validate_stream_prerequisites(
-        db, workspace_id=current_user.workspace_id
+        db,
+        workspace_id=current_user.workspace_id,
+        user=current_user,
+        requested_provider=payload.provider,
+        requested_model=payload.model,
     )
     workspace_id = current_user.workspace_id
     effective_query = payload.effective_query
@@ -116,6 +128,8 @@ def _stream_ask_response(
                     explicit_decision_ids=payload.decision_ids,
                     allowed_access_scope=payload.allowed_access_scope,
                     top_k=payload.top_k,
+                    requested_provider=payload.provider,
+                    requested_model=payload.model,
                     emit=_emit,
                     cancel_event=cancel_event,
                 )
@@ -187,7 +201,11 @@ def ask_orgmind(
             explicit_decision_ids=payload.decision_ids,
             allowed_access_scope=payload.allowed_access_scope,
             top_k=payload.top_k,
+            requested_provider=payload.provider,
+            requested_model=payload.model,
         )
+    except AIProviderError as exc:
+        raise HTTPException(status_code=ai_error_to_http_status(exc), detail=str(exc)) from exc
     except AskNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except (
@@ -227,6 +245,8 @@ def ask_orgmind_stream(
         return _stream_ask_response(
             request=request, db=db, current_user=current_user, payload=payload
         )
+    except AIProviderError as exc:
+        raise HTTPException(status_code=ai_error_to_http_status(exc), detail=str(exc)) from exc
     except AskNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except (

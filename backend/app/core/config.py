@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     auth_rate_limit_window_seconds: int = 60
     invite_rate_limit_requests: int = 20
     invite_rate_limit_window_seconds: int = 60
+    ai_test_rate_limit_requests: int = 10
+    ai_test_rate_limit_window_seconds: int = 60
 
     # OAuth & Org Connectors (read-only scopes)
     oauth_redirect_base_url: str = "http://localhost:8000"
@@ -86,10 +88,11 @@ class Settings(BaseSettings):
     ollama_embedding_dimensions: int = 768
     ollama_timeout_seconds: float = 60.0
 
-    # Extractor Agent
+    # Extractor Agent (Ollama local default; optional hosted providers)
     anthropic_api_key: str = ""
-    extractor_provider: str = "anthropic"
-    extractor_model: str = "claude-sonnet-4-20250514"
+    gemini_api_key: str = ""
+    extractor_provider: str = "ollama"
+    extractor_model: str = "qwen2.5:1.5b"
     extractor_version: str = "1.0.0"
     extractor_max_retries: int = 3
 
@@ -105,10 +108,10 @@ class Settings(BaseSettings):
     graph_builder_version: str = "1.0.0"
     graph_builder_max_retries: int = 3
 
-    # Embedder Agent
-    embedding_provider: str = "openai"
-    embedding_model: str = "text-embedding-3-small"
-    embedding_dimensions: int = 1536
+    # Embedder Agent (Ollama local default; 768d versioned Chroma collection)
+    embedding_provider: str = "ollama"
+    embedding_model: str = "nomic-embed-text:latest"
+    embedding_dimensions: int = 768
     openai_api_key: str = ""
     voyage_api_key: str = ""
     embedder_version: str = "1.0.0"
@@ -121,9 +124,9 @@ class Settings(BaseSettings):
     orchestrator_max_stage_retries: int = 3
     orchestrator_retry_base_delay_seconds: float = 0.25
 
-    # Query Intent Router (Phase 4)
-    query_router_provider: str = "anthropic"
-    query_router_model: str = "claude-sonnet-4-20250514"
+    # Query Intent Router (Phase 4 / Phase 14 Ollama default)
+    query_router_provider: str = "ollama"
+    query_router_model: str = "qwen2.5:1.5b"
     query_router_version: str = "1.0.0"
     query_router_confidence_threshold: float = 0.55
     query_router_allow_rule_fallback: bool = False
@@ -133,13 +136,13 @@ class Settings(BaseSettings):
     retrieval_vector_top_k: int = 8
     retrieval_similarity_threshold: float = 0.0
     retrieval_max_context_tokens: int = 2400
-    answer_provider: str = "anthropic"
-    answer_model: str = "claude-sonnet-4-20250514"
+    answer_provider: str = "ollama"
+    answer_model: str = "qwen2.5:1.5b"
     answer_max_retries: int = 3
 
-    # Citation Verifier Agent (Phase 4)
-    citation_verifier_provider: str = "anthropic"
-    citation_verifier_model: str = "claude-sonnet-4-20250514"
+    # Citation Verifier Agent (Phase 4 / Phase 14 Ollama default)
+    citation_verifier_provider: str = "ollama"
+    citation_verifier_model: str = "qwen2.5:1.5b"
     citation_verifier_version: str = "1.0.0"
     citation_verifier_support_threshold: float = 0.70
     citation_verifier_partial_threshold: float = 0.45

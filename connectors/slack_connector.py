@@ -61,40 +61,68 @@ class BaseSlackClient(ABC):
 
 
 class HttpxSlackClient(BaseSlackClient):
-    """Live Slack Web API client using httpx."""
+    """Live Slack Web API client using httpx with cursor pagination and 429 retry."""
 
     API_BASE = "https://slack.com/api"
+    MAX_PAGES = 20
+    MAX_RETRIES = 3
+
+    def _get_with_retry(
+        self,
+        client: httpx.Client,
+        path: str,
+        *,
+        params: dict[str, Any],
+    ) -> dict[str, Any]:
+        for attempt in range(self.MAX_RETRIES + 1):
+            resp = client.get(path, params=params)
+            if resp.status_code == 429 and attempt < self.MAX_RETRIES:
+                retry_after = float(resp.headers.get("Retry-After") or "1")
+                time.sleep(min(max(retry_after, 0.1), 5.0))
+                continue
+            resp.raise_for_status()
+            return dict(resp.json())
+        raise ConnectorSyncError(f"Slack API rate-limited repeatedly on {path}")
 
     def list_channels(
         self, bot_token: str, *, exclude_private: bool = True
     ) -> list[SlackChannel]:
         types_param = "public_channel" if exclude_private else "public_channel,private_channel"
+        channels: list[SlackChannel] = []
+        cursor: str | None = None
         with httpx.Client(
             base_url=self.API_BASE,
             headers={"Authorization": f"Bearer {bot_token}"},
             timeout=20.0,
         ) as client:
-            resp = client.get(
-                "/conversations.list",
-                params={"types": types_param, "exclude_archived": "true", "limit": 200},
-            )
-        resp.raise_for_status()
-        payload = resp.json()
-        if not payload.get("ok"):
-            raise ConnectorSyncError(
-                f"Slack conversations.list failed: {payload.get('error', 'unknown')}"
-            )
-        return [
-            SlackChannel(
-                id=str(ch.get("id", "")),
-                name=str(ch.get("name", "")),
-                is_private=bool(ch.get("is_private", False)),
-                num_members=int(ch.get("num_members") or 0),
-                topic=str((ch.get("topic") or {}).get("value") or ""),
-            )
-            for ch in payload.get("channels", [])
-            if ch.get("id")
-        ]
+            for _ in range(self.MAX_PAGES):
+                params: dict[str, Any] = {
+                    "types": types_param,
+                    "exclude_archived": "true",
+                    "limit": 200,
+                }
+                if cursor:
+                    params["cursor"] = cursor
+                payload = self._get_with_retry(client, "/conversations.list", params=params)
+                if not payload.get("ok"):
+                    raise ConnectorSyncError(
+                        f"Slack conversations.list failed: {payload.get('error', 'unknown')}"
+                    )
+                for ch in payload.get("channels", []):
+                    if ch.get("id"):
+                        channels.append(
+                            SlackChannel(
+                                id=str(ch.get("id", "")),
+                                name=str(ch.get("name", "")),
+                                is_private=bool(ch.get("is_private", False)),
+                                num_members=int(ch.get("num_members") or 0),
+                                topic=str((ch.get("topic") or {}).get("value") or ""),
+                            )
+                        )
+                cursor = str((payload.get("response_metadata") or {}).get("next_cursor") or "").strip() or None
+                if not cursor:
+                    break
+        return channels
 
     def fetch_messages(
         self,
@@ -104,37 +132,60 @@ class HttpxSlackClient(BaseSlackClient):
         oldest: str | None = None,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
-        params: dict[str, Any] = {"channel": channel_id, "limit": limit}
-        if oldest:
-            params["oldest"] = oldest
+        collected: list[dict[str, Any]] = []
+        cursor: str | None = None
         with httpx.Client(
             base_url=self.API_BASE,
             headers={"Authorization": f"Bearer {bot_token}"},
             timeout=20.0,
         ) as client:
-            resp = client.get("/conversations.history", params=params)
-        resp.raise_for_status()
-        payload = resp.json()
-        if not payload.get("ok"):
-            raise ConnectorSyncError(
-                f"Slack conversations.history failed for {channel_id}: "
-                f"{payload.get('error', 'unknown')}"
-            )
-        return list(payload.get("messages", []))
+            for _ in range(self.MAX_PAGES):
+                params: dict[str, Any] = {"channel": channel_id, "limit": min(limit, 200)}
+                if oldest:
+                    params["oldest"] = oldest
+                if cursor:
+                    params["cursor"] = cursor
+                payload = self._get_with_retry(client, "/conversations.history", params=params)
+                if not payload.get("ok"):
+                    raise ConnectorSyncError(
+                        f"Slack conversations.history failed for {channel_id}: "
+                        f"{payload.get('error', 'unknown')}"
+                    )
+                batch = list(payload.get("messages", []))
+                collected.extend(batch)
+                if len(collected) >= limit:
+                    break
+                cursor = str((payload.get("response_metadata") or {}).get("next_cursor") or "").strip() or None
+                if not cursor:
+                    break
+        return collected[:limit]
 
     def get_channel_members(self, bot_token: str, *, channel_id: str) -> list[str]:
+        members: list[str] = []
+        cursor: str | None = None
         with httpx.Client(
             base_url=self.API_BASE,
             headers={"Authorization": f"Bearer {bot_token}"},
             timeout=15.0,
         ) as client:
-            resp = client.get("/conversations.members", params={"channel": channel_id, "limit": 200})
-        if resp.status_code >= 400:
-            return []
-        payload = resp.json()
-        if not payload.get("ok"):
-            return []
-        return [str(uid) for uid in payload.get("members", [])]
+            for _ in range(self.MAX_PAGES):
+                params: dict[str, Any] = {"channel": channel_id, "limit": 200}
+                if cursor:
+                    params["cursor"] = cursor
+                resp = client.get("/conversations.members", params=params)
+                if resp.status_code == 429:
+                    time.sleep(min(max(float(resp.headers.get("Retry-After") or "1"), 0.1), 5.0))
+                    resp = client.get("/conversations.members", params=params)
+                if resp.status_code >= 400:
+                    return members
+                payload = resp.json()
+                if not payload.get("ok"):
+                    return members
+                members.extend(str(uid) for uid in payload.get("members", []) if uid)
+                cursor = str((payload.get("response_metadata") or {}).get("next_cursor") or "").strip() or None
+                if not cursor:
+                    break
+        return members
 
     def revoke_token(self, bot_token: str) -> None:
         if not bot_token:

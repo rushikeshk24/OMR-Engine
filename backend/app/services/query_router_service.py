@@ -5,6 +5,11 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import (
+    AIProviderError,
+    RegistryQueryRouterProvider,
+    build_chat_provider,
+)
 from app.core.config import get_settings
 from app.models.decision import Decision
 from app.models.governance import AuditLog
@@ -46,12 +51,8 @@ class QueryRouterNotFoundError(LookupError):
 def build_default_query_router_provider() -> BaseQueryRouterProvider:
     settings = get_settings()
     provider_name = settings.query_router_provider.strip().lower()
-    if provider_name == "anthropic":
-        return AnthropicQueryRouterProvider(
-            api_key=settings.anthropic_api_key,
-            model_name=settings.query_router_model,
-            max_retries=settings.query_router_max_retries,
-        )
+    if provider_name == "rule_based":
+        return RuleBasedQueryRouterProvider()
     if provider_name == "ollama":
         return OllamaQueryRouterProvider(
             base_url=settings.ollama_base_url,
@@ -59,12 +60,25 @@ def build_default_query_router_provider() -> BaseQueryRouterProvider:
             max_retries=settings.query_router_max_retries,
             timeout_seconds=settings.ollama_timeout_seconds,
         )
-    if provider_name == "rule_based":
-        return RuleBasedQueryRouterProvider()
-    raise QueryRouterProviderError(
-        f"Unsupported query_router_provider '{settings.query_router_provider}'. "
-        "Expected 'anthropic', 'ollama', or 'rule_based'."
+    if provider_name == "anthropic":
+        return AnthropicQueryRouterProvider(
+            api_key=settings.anthropic_api_key,
+            model_name=settings.query_router_model,
+            max_retries=settings.query_router_max_retries,
+        )
+    try:
+        chat = build_chat_provider(capability="query_routing", settings=settings)
+    except AIProviderError as exc:
+        from app.ai.agent_bridges import _map_to_agent_error
+
+        raise _map_to_agent_error(exc, kind="query_router") from exc
+    return RegistryQueryRouterProvider(
+        chat,
+        max_retries=settings.query_router_max_retries,
     )
+
+
+_ORIG_BUILD_DEFAULT_QUERY_ROUTER_PROVIDER = build_default_query_router_provider
 
 
 class QueryRouterService:
@@ -132,13 +146,39 @@ class QueryRouterService:
         provider: BaseQueryRouterProvider | None = None,
         allow_rule_fallback: bool | None = None,
         confidence_threshold: float | None = None,
+        requested_provider: str | None = None,
+        requested_model: str | None = None,
     ) -> QueryRouteResponse:
         workspace = db.get(Workspace, workspace_id)
         if workspace is None:
             raise QueryRouterNotFoundError(f"Workspace '{workspace_id}' not found")
 
         settings = get_settings()
-        resolved_provider = provider or build_default_query_router_provider()
+        if provider is not None:
+            resolved_provider = provider
+        elif build_default_query_router_provider is not _ORIG_BUILD_DEFAULT_QUERY_ROUTER_PROVIDER:
+            resolved_provider = build_default_query_router_provider()
+        elif settings.query_router_provider.strip().lower() == "rule_based" and not (
+            requested_provider or requested_model
+        ):
+            resolved_provider = RuleBasedQueryRouterProvider()
+        else:
+            chat = build_chat_provider(
+                db=db,
+                workspace_id=workspace_id,
+                capability="query_routing",
+                user_id=actor_user_id,
+                requested_provider=requested_provider,
+                requested_model=requested_model,
+                settings=settings,
+            )
+            resolved_provider = RegistryQueryRouterProvider(
+                chat,
+                db=db,
+                workspace_id=workspace_id,
+                user_id=actor_user_id,
+                max_retries=settings.query_router_max_retries,
+            )
         cfg = QueryRouterConfig(
             router_version=settings.query_router_version,
             provider_name=resolved_provider.provider_name,

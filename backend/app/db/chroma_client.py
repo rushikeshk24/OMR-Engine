@@ -90,15 +90,26 @@ def get_or_create_org_chunks_collection(
     client: Any | None = None,
     *,
     collection_name: str | None = None,
+    provider_name: str | None = None,
+    model_name: str | None = None,
+    dimensions: int | None = None,
 ) -> Any:
     """Return the active ChromaDB vector collection, isolating non-1536d collections safely."""
     settings = get_settings()
     target = client or get_chroma_client()
-    resolved_name = collection_name or resolve_chroma_collection_name(settings)
+    default_prov, default_model, default_dims = resolve_embedding_target(settings)
+    prov = (provider_name or default_prov).strip().lower()
+    model = (model_name or default_model).strip()
+    dims = dimensions if dimensions is not None else default_dims
+    resolved_name = collection_name or resolve_chroma_collection_name(
+        settings,
+        provider_name=prov,
+        model_name=model,
+        dimensions=dims,
+    )
     if resolved_name == "org_chunks":
         metadata = CHROMA_COLLECTION_METADATA
     else:
-        prov, model, dims = resolve_embedding_target(settings)
         metadata = {
             **CHROMA_COLLECTION_METADATA,
             "collection_version": settings.chroma_collection_version,

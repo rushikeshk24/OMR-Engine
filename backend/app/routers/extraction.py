@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.ai.errors import AIProviderError, ai_error_to_http_status
 from app.db.postgres import get_db
 from app.models.workspace import User
 from app.schemas.extraction import (
@@ -75,6 +76,8 @@ def run_extraction(
             model_name=req.model_name,
             actor_user_id=current_user.id,
         )
+    except AIProviderError as exc:
+        raise HTTPException(status_code=ai_error_to_http_status(exc), detail=str(exc)) from exc
     except ExtractionNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ExtractionEligibilityError as exc:
@@ -150,6 +153,8 @@ def get_candidate(
             candidate_id=candidate_id,
             user_acl=user_acl,
         )
+    except AIProviderError as exc:
+        raise HTTPException(status_code=ai_error_to_http_status(exc), detail=str(exc)) from exc
     except ExtractionNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return _to_response(row)

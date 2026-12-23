@@ -579,3 +579,78 @@ def test_source_rbac_disconnect_retention_and_migration_0010(
         cnt = conn_sql.execute(text("SELECT COUNT(*) FROM connections")).scalar()
         assert cnt == 1
     eng.dispose()
+
+
+def test_httpx_slack_pagination_429_retry_and_connector_verify_script(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+    from connectors.slack_connector import HttpxSlackClient
+
+    from scripts.verify_connectors import run_connector_readiness_checks
+
+    calls: list[tuple[str, str | None]] = []
+    rate_limit_once = {"done": False}
+    orig_client = httpx.Client
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        cursor = request.url.params.get("cursor")
+        calls.append((request.url.path, cursor))
+        if request.url.path.endswith("/conversations.list"):
+            if not cursor:
+                return httpx.Response(
+                    200,
+                    json={
+                        "ok": True,
+                        "channels": [{"id": "C1", "name": "general", "is_private": False}],
+                        "response_metadata": {"next_cursor": "cur-2"},
+                    },
+                )
+            return httpx.Response(
+                200,
+                json={
+                    "ok": True,
+                    "channels": [{"id": "C2", "name": "eng", "is_private": False}],
+                    "response_metadata": {"next_cursor": ""},
+                },
+            )
+        if request.url.path.endswith("/conversations.history"):
+            if not rate_limit_once["done"]:
+                rate_limit_once["done"] = True
+                return httpx.Response(429, headers={"Retry-After": "0.01"}, json={"ok": False})
+            return httpx.Response(
+                200,
+                json={
+                    "ok": True,
+                    "messages": [{"ts": "1700000001.0001", "user": "U1", "text": "Approved DB."}],
+                    "response_metadata": {"next_cursor": ""},
+                },
+            )
+        raise AssertionError(f"Unexpected path {request.url}")
+
+    transport = httpx.MockTransport(_handler)
+
+    def _mock_client(*args: object, **kwargs: object) -> httpx.Client:
+        kwargs["transport"] = transport
+        return orig_client(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr("connectors.slack_connector.httpx.Client", _mock_client)
+
+    slack = HttpxSlackClient()
+    channels = slack.list_channels("xoxb-fake")
+    assert [c.id for c in channels] == ["C1", "C2"]
+    msgs = slack.fetch_messages("xoxb-fake", channel_id="C1", limit=10)
+    assert len(msgs) == 1
+    assert rate_limit_once["done"] is True
+
+    # Offline readiness script checks invariants + reports BLOCKED when creds absent
+    settings = get_settings()
+    monkeypatch.setattr(settings, "slack_bot_token", "")
+    monkeypatch.setattr(settings, "slack_signing_secret", "")
+    monkeypatch.setattr(settings, "google_service_account_json", "")
+    monkeypatch.setattr(settings, "google_client_id", "")
+    checks = {c.name: c for c in run_connector_readiness_checks(execute_live=False)}
+    assert checks["slack.hmac_signature_check"].status == "PASS"
+    assert checks["connectors.ssrf_guard"].status == "PASS"
+    assert checks["slack.live_credentials"].status == "BLOCKED"
+    assert checks["google.live_credentials"].status == "BLOCKED"

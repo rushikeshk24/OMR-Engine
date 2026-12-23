@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class GraphDecisionEvidence(BaseModel):
@@ -133,6 +133,32 @@ class RawAnswerPayload(BaseModel):
     cited_evidence: list[dict[str, Any]] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
     insufficient_evidence: bool = False
+
+    @field_validator(
+        "key_findings",
+        "supporting_decision_ids",
+        "cited_evidence",
+        "limitations",
+        mode="before",
+    )
+    @classmethod
+    def _coerce_null_or_scalar_lists(cls, v: Any) -> Any:
+        if v is None:
+            return []
+        if isinstance(v, str):
+            stripped = v.strip()
+            return [stripped] if stripped and stripped.lower() != "none" else []
+        return v
+
+    @field_validator("confidence", mode="before")
+    @classmethod
+    def _coerce_confidence(cls, v: Any) -> Any:
+        return 0.5 if v is None else v
+
+    @field_validator("insufficient_evidence", mode="before")
+    @classmethod
+    def _coerce_bool(cls, v: Any) -> Any:
+        return False if v is None else v
 
 
 class SynthesizedAnswer(BaseModel):
